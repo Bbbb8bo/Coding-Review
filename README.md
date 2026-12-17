@@ -1,20 +1,22 @@
 # Coding-Review
 
-A3 bootstrap checks, A4 synthetic-fixture record interfaces, and B1
-deterministic synthetic-video generation for a temporal video-prediction study.
-A3 provides a portable pilot configuration, a read-only artifact-location
-check, and standard-library unit tests. A4 adds validated split manifests, run
-manifests, long-form metric tables, batch checks, and evaluation pairing for
-synthetic-fixture pilot records. B1 adds SYN-01 constant-velocity and SYN-02
-constant-acceleration grayscale videos, pixel-only kinematic recovery,
-canonical pixel hashes, and A4 split-manifest adaptation.
+A3 bootstrap checks, A4 synthetic-fixture record interfaces, B1 deterministic
+synthetic-video generation, and B2 occlusion-pair generation for a temporal
+video-prediction study. A3 provides a portable pilot configuration, a read-only
+artifact-location check, and standard-library unit tests. A4 adds validated
+split manifests, run manifests, long-form metric tables, batch checks, and
+evaluation pairing for synthetic-fixture pilot records. B1 adds SYN-01
+constant-velocity and SYN-02 constant-acceleration grayscale videos,
+pixel-only kinematic recovery, canonical pixel hashes, and A4 split-manifest
+adaptation. B2 adds SYN-03 equal-weight horizontal pairs entering one static
+occlusion band, observed-pixel hashing, and an explicit fixed-pair SVG export.
 
-All A3/A4/B1 data are `synthetic_fixture`. A4 does not implement models,
+All A3/A4/B1/B2 data are `synthetic_fixture`. A4 does not implement models,
 perturbation generation, metric computation, statistical analysis, or formal
-test access. B1 does not implement B2 occlusion, B5 complete lower-bound
-checks, models, statistical evaluation, training, GPU work, or paper figures.
-No example, fixture, or engineering test is a model result. This repository
-does not claim that GPU training or a paper has been reproduced.
+test access. B2 does not implement B5 complete lower-bound checks, models,
+statistical evaluation, training, GPU work, or paper figures. No example,
+fixture, or engineering test is a model result. This repository does not claim
+that GPU training or a paper has been reproduced.
 
 ## Requirements
 
@@ -55,17 +57,24 @@ python -B -m unittest discover -s tests -v
 python -B -m temporal_review.synthetic --split dev --limit 2
 python -B -m temporal_review.synthetic --roundtrip --limit 2
 python -B -m temporal_review.synthetic --full-audit
+python -B -m temporal_review.occlusion --full-audit
+python -B -m temporal_review.plot_occlusion --output ../B2-v1-preview.svg
 ```
 
-The last three commands are the B1 commands. The sample command prints fixed
-and generated group/sample summaries without saving frames or manifests. The
-`--roundtrip` form combines both mechanisms and all three splits, writes one
-`split.jsonl` into an automatically removed temporary root, reads it back, and
-checks persistence. The `--full-audit` form regenerates the full default scale
-and reports the six cross-split trajectory intersections computed from actual
-image centroids; it writes no files. `--root` may be absent and is never created
-by the bootstrap check. `--config` and `--root` are resolved relative to the
-caller's current working directory; the four values under `[paths]` are
+The last five commands are the B1/B2 commands. The B1 sample command prints
+fixed and generated group/sample summaries without saving frames or manifests.
+The B1 `--roundtrip` form combines both mechanisms and all three splits, writes
+one `split.jsonl` into an automatically removed temporary root, reads it back,
+and checks persistence. The B1 `--full-audit` form regenerates the full default
+scale and reports the six cross-split trajectory intersections computed from
+actual image centroids; it writes no files. The B2 `--full-audit` form
+regenerates SYN-03, verifies observed-pixel hashes, checks unoccluded-pixel
+geometry and the mixed B1 overlap, and writes no files. The B2 plot command
+requires an explicit `--output` path, writes a self-contained SVG only when
+that option is present, and refuses to overwrite an existing file. The example
+preview path is outside the code directory. `--root` may be absent and is never
+created by the bootstrap check. `--config` and `--root` are resolved relative
+to the caller's current working directory; the four values under `[paths]` are
 resolved relative to the root.
 
 ## A3 pilot configuration
@@ -873,19 +882,171 @@ rows, and confirms that a second write is refused. The `--roundtrip` command
 performs this demonstration with an automatically removed temporary root. The
 sample never stores a frame sequence as a file.
 
+## B2 SYN-03 occlusion-pair generation
+
+B2-v2 is a validation-only repair of B2-v1: SYN-03 sampling, rendered pixels,
+split ownership, generator/preprocessing versions (`B2-v1`), full-audit
+definitions, and plotting are unchanged. B2-v1 adds `SYN-03`. Each group has two equal-weight members moving horizontally
+and symmetrically through one shared static occlusion band. The B1 layout is
+unchanged: 20 frames, one channel, 64x64, float32 in `[0, 1]`, `origin = 9`,
+history frames 0..9, short window frames 8..9, and target frames 10..19. The
+generator version is `B2-v1`; the preprocessing version is
+`B2-v1-occlusion-direct-float32`. B1-v2 remains frozen.
+
+### Fixed SYN-03 example
+
+The fixed pair uses `x(t) = 32 +/- 2t`, `y = 32`, a 5-pixel-wide square
+(`radius = 2`, intensity 1.0), background 0.0, and a static opaque band covering
+columns 28..36 inclusive for all rows with value 0.5. The object is rendered
+first and the band is painted last. The two members have opposite directions:
+member 0 is `x(t) = 32 + 2t` and member 1 is `x(t) = 32 - 2t`.
+
+The fixed-pair tests assert that:
+
+- the object is 5 pixels wide in early history;
+- `t = -9` and `t = -2` show distinguishable visible motion;
+- frames at `t = -1` and `t = 0` are fully occluded and byte-identical;
+- `t = +1` remains fully occluded, so not every future frame is required to
+  differ;
+- `t = +2` already shows different visible pixels; and
+- both members reappear later with distinguishable positions.
+
+The observed target is the occlusion-masked sequence, never unoccluded truth.
+The fixed pair is a reference fixture; it is not yielded by `iter_groups` and is
+not part of the default full-scale dataset. Its predicted target and A4 hashes
+come from observed pixels.
+
+### General SYN-03 sampling
+
+General groups use an integer horizontal center, a non-integer quarter-pixel
+speed from `(0.25, 0.5, 0.75, 1.25, 1.5, 1.75, 2.25, 2.5, 2.75)`, a safe integer
+`y`, and a shared symmetric style. Styles vary among square, disk, ring, and
+cross at radius 2 (object width 5) with fine exact-binary intensity levels above
+the occluder value. Both members share the center, speed, `y`, appearance,
+background, and occlusion band; their directions are `+1` and `-1`. The band is
+centered on the group center with half-width `ceil(speed + 2)`, which covers the
+object completely at the last two history frames and at `t = +1`. Boundary-safe
+centers ensure every unoccluded position remains inside the image with no
+clipping, wrap, reflection, or bounce. The non-integer general speeds prevent
+linear SYN-03 members from matching B1's integer-slope SYN-01 trajectories or
+B1's quadratic SYN-02 trajectories.
+
+Each general group has one member moving leftward and one moving rightward.
+Different groups vary center, speed, `y`, style, and band position, while the
+two members of one group share all group-level style and occlusion parameters.
+The fixed example is not mixed into `iter_groups` or `build_full_split_rows`.
+
+### Observed frames, audit frames, and model visibility
+
+`OcclusionSample.frames`, `frame(index)`, `long_history`, `short_history`, and
+`target` all contain the observed occlusion-masked sequence. These are the only
+pixel inputs a model may use. `unoccluded_frames`, `unoccluded_frame(index)`,
+`unoccluded_long_history`, `unoccluded_short_history`, and `unoccluded_target`
+are explicitly audit-only references; they are not model input and are not used
+for A4 hashes. The two members can have different unoccluded pixels while their
+observed last-two history frames are byte-identical because no object centroid
+is visible through the opaque band. Trajectory keys use the true unoccluded
+positions or the unoccluded render, never the occluded centroid.
+
+`SYN-03` rows reuse the A4 split-manifest interface. Each row contains the
+observed full-sequence, protected-tail, and target SHA-256 hashes from
+little-endian float32 pixels. `parameters` records the mechanism, center,
+speed, direction, `y`, appearance, background, object width/radius, inclusive
+occlusion band, member index/weight, base/group/candidate seeds, candidate
+index, unoccluded quarter-pixel trajectory, and
+`model_feature_policy = "observed_pixels_only"`.
+
+### Ownership, pair checks, and A4 combination
+
+General SYN-03 membership is owned by the B1-v2 normalized group trajectory key:
+the member keys come from unoccluded quarter-pixel `(x, y)` positions, a
+SYN-03 group key sorts its two member keys, and the same fixed 1,408-bucket
+ownership mapping applies. Candidate seeds use the B2-v1 seed domain; candidate
+indices retry deterministically and fail explicitly after 4,096 attempts.
+`trajectory_key_from_parameters` reconstructs a SYN-03 key, delegates SYN-01 and
+SYN-02 rows to the frozen B1 implementation, and verifies the explicit
+`trajectory_quarter_units` field. `trajectory_key_from_unoccluded_frames`
+independently recovers SYN-03 geometry from unoccluded pixels.
+
+`validate_occlusion_pairs` requires each SYN-03 `pair_id` and `group_id` to have
+exactly two members in one split, member indices `{0, 1}`, weights `0.5`, one
+member in each direction, and shared style/geometry/mask parameters. It also
+enforces the pair-level observed-digest contract. First verify each member's true
+observed pixels and hashes with `verify_split_row_pixels`; then, as a pure
+manifest check and without regenerating frames, require both members to have a
+present, valid `protected_tail_sha256` and identical tail digests, plus a
+present, valid, and different `target_sha256`. The target comparison uses the
+whole ten-frame hash, so matching individual future frames (for example the
+fixed pair's `t = +1`) are allowed. Missing or malformed digests and conflicting
+cross-member digests raise `OcclusionError` with the digest field name and a
+message containing the `pair_id`. This check does not hardcode the fixed band
+bounds for general pairs, and B1 rows continue through the original B1 logic.
+
+`validate_cross_split_trajectories` checks each member independently across
+splits. `build_full_split_rows` and `build_combined_split_rows` call the pair,
+content, A4, and trajectory validators. The small B1+SYN-03 manifest combines
+B1's `18` rows (`12` groups) with SYN-03's `12` rows (`6` groups) for `30` rows
+and `18` groups; the test writes it once to a temporary root, reads it back,
+compares every row, and verifies a second write is refused.
+
+### Full audit
+
+`python -B -m temporal_review.occlusion --full-audit` is the explicit full-scale
+audit. It expects `1,408` SYN-03 groups and `2,816` samples, checks that all
+observed full-sequence hashes are unique, recomputes SYN-03 member geometry from
+actual unoccluded rendered luminance centroids, checks ownership, and reports
+the three SYN-03 split-pair intersections. It then builds B1's frozen full rows
+and reports cross-mechanism geometric overlaps by member trajectory key without
+using dataset names as a separator. The current engineering run reports:
+
+```text
+full_audit_ok generator_version=B2-v1 groups=1408 samples=2816 unique_source_sha256=2816
+SYN-03 train/dev=0 train/pilot_check=0 dev/pilot_check=0
+B1 groups=2816 samples=4224
+cross_mechanism_overlap=0 cross_mechanism_cross_split=0 SYN-01/SYN-02=0/0 SYN-01/SYN-03=0/0 SYN-02/SYN-03=0/0
+```
+
+The command writes no files. The ordinary unit tests remain small-scale. B1
+code, renderer, A4, and A3 files are unchanged.
+
+### Explicit comparison SVG
+
+`python -B -m temporal_review.plot_occlusion --output <path>` exports a
+self-contained two-row comparison SVG using the fixed pair's actual observed
+pixels at `t = -9, -2, -1, 0, +1, +2, +10`. It marks the history/future
+boundary, direction labels, and each time label outside the 64x64 image cells,
+which are embedded as base64 PNG data. The command requires `--output`; without
+it, no file is written. It refuses to overwrite an existing path and uses no
+hardcoded default location. The example command writes the SVG to
+`../B2-v1-preview.svg` relative to the repository root.
+
+### B2 entry points
+
+The main B2 entry points are `OcclusionMask`, `apply_occlusion`,
+`generate_group(split, group_index)`, `generate_fixed_group`,
+`iter_groups(split, *, limit=None)`, `build_split_rows`, `build_full_split_rows`,
+`build_combined_split_rows`, `split_row_for_sample`,
+`trajectory_key_from_parameters`, `trajectory_key_from_unoccluded_frames`,
+`validate_occlusion_pairs`, `validate_cross_split_trajectories`,
+`trajectory_intersections_from_rows`,
+`cross_mechanism_trajectory_overlap`, `full_audit`, and `group_fingerprint`.
+`temporal_review.plot_occlusion` provides `build_fixed_comparison_svg`,
+`write_fixed_comparison_svg`, and its explicit CLI.
+
 ## Tests
 
 `python -B -m unittest discover -s tests -v` runs the retained A3/A4 tests
-(72 tests) and the 25 B1 tests (97 total). The suite uses standard-library
-temporary directories, checks CLI exit codes and stdout through subprocesses,
-exercises Unicode and space-containing paths, covers the complete A4 main
-comparison (three samples, 70 rows each, 60 clean and 150 shuffle rows), merges
-and shuffles two-plus-one batch metric sets for both the 210-row main table and
-the 270-row optional table, and tests dropped-final-batch rejection,
-out-of-order metric input, run-list-derived comparison groups (including A/B
-models, single-window, duplicate-window, unreferenced-run, and missing-group
-negatives), mixed `record_type` rejection, and per-treatment `pixels_changed`
-consistency. It verifies that no real `configs/pilot.toml` is modified.
+(72 tests), the retained B1-v2 tests (25 tests), and the B2 tests (28 tests),
+for `125` total tests. The suite uses standard-library temporary directories,
+checks CLI exit codes and stdout through subprocesses, exercises Unicode and
+space-containing paths, covers the complete A4 main comparison (three samples,
+70 rows each, 60 clean and 150 shuffle rows), merges and shuffles two-plus-one
+batch metric sets for both the 210-row main table and the 270-row optional
+table, and tests dropped-final-batch rejection, out-of-order metric input,
+run-list-derived comparison groups (including A/B models, single-window,
+duplicate-window, unreferenced-run, and missing-group negatives), mixed
+`record_type` rejection, and per-treatment `pixels_changed` consistency. It
+verifies that no real `configs/pilot.toml` is modified.
 
 The B1 tests cover the fixed SYN-01 and SYN-02 examples, multiple non-fixed
 groups in every split, group/sample counts and pairing, boundary safety,
@@ -899,16 +1060,35 @@ bounded retry failure, the previously reported SYN-01 train/pilot_check pair
 now having distinct 2D keys, trajectory checker integration in the full builder,
 and limit/order/batch/process reproducibility plus the temporary-root A4
 roundtrip.
-Most tests use two groups per mechanism/split (12 groups and 18 samples) rather
-than the full default pixel scale, and they verify that the retained A3/A4 tests
-still pass. The heavy full default audit is a separate explicit command, not a
-unit test.
+Most B1 tests use two groups per mechanism/split (12 groups and 18 samples)
+rather than the full default pixel scale, and they verify that the retained
+A3/A4 tests still pass.
+
+The B2 tests cover the fixed pair's `x(t) = 32 +/- 2t` positions, 5-pixel object
+width, exact 28..36 band, full occlusion and byte equality at `t = -1, 0`, still
+occluded `t = +1`, visible `t = +2`, early-history motion, future reappearance,
+horizontal mirror symmetry, observed-vs-unoccluded target separation, general
+pairing and direction balance, style/mask sharing, boundary safety, mask
+coverage, motion diversity, limit/prefix/reverse repetition, batch and
+two-process hash-seed determinism, unoccluded pixel/parameter/group keys, bucket
+ownership, candidate metadata, missing/split pairs, mask-boundary errors, a
+different-appearance/different-ID/different-hash same-trajectory cross-split
+negative, same-speed different-path acceptance, allowed same-split duplicates,
+target misalignment, A4 target/source hashes, B1+SYN-03 combined temporary-root
+roundtrip, explicit self-contained SVG export with required output and
+no-overwrite behavior, and B2-v2 pair-digest regressions: shifted masks
+(`29..36` and `28..35`) with valid per-row pixels rejected for conflicting
+protected-tail hashes, the original `28..36` band accepted, a replaced
+ten-frame target rejected for identical target hashes while retained history is
+preserved, and missing or malformed tail/target digests rejected. The heavy B2
+full audit is a separate explicit command, not a unit test.
 
 Out of scope for A4: model implementation, perturbation generation, metric or
 statistical computation, GPU configuration, the formal test set, GitHub
 uploads, and later stages.
 
-Out of scope for B1: B2 occlusion, B5 complete lower-bound checks, models,
-statistical evaluation, paper figures, training, GPU work, real data, formal
-test access, network downloads, and later B stages. Fixed examples and these
-tests are engineering validation, not model results.
+Out of scope for B1/B2: B5 complete lower-bound checks, models, statistical
+evaluation, paper figures, training, GPU work, real data, formal test access,
+network downloads, and later B stages. The B1-v2 code and its generated results
+remain frozen in this B2 delivery. Fixed examples and these tests are
+engineering validation, not model results.
