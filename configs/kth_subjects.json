@@ -1,0 +1,13 @@
+{
+  "schema": "kth-subjects-v1",
+  "source_page": "https://www.csc.kth.se/cvap/actions/",
+  "sequence_table_url": "https://www.csc.kth.se/cvap/actions/00sequences.txt",
+  "license": "The KTH action database is publicly available for non-commercial use; the official page requires citation of Schuldt, Laptev and Caputo, Proc. ICPR 2004.",
+  "citation": "Christian Schuldt, Ivan Laptev and Barbara Caputo, Recognizing Human Actions: A Local SVM Approach, Proc. ICPR 2004, Cambridge, UK.",
+  "protocol_note": "These are the official KTH action-recognition subject partitions. KTH video-prediction windows are a derived engineering protocol, not the original action-recognition evaluation.",
+  "splits": {
+    "train": ["11", "12", "13", "14", "15", "16", "17", "18"],
+    "dev": ["19", "20", "21", "23", "24", "25", "01", "04"],
+    "test": ["22", "02", "03", "05", "06", "07", "08", "09", "10"]
+  }
+}

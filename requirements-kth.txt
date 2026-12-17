@@ -1,0 +1,8 @@
+# Optional real-video dependencies for B4-v1 KTH access.
+# Install only into an isolated environment, for example:
+#   py -3.12 -m venv .venv-kth
+#   .venv-kth\Scripts\python.exe -m pip install -r requirements-kth.txt
+# The upstream B3-v3 suite and B4 offline fixtures do not import these packages.
+# imageio-ffmpeg 0.8.2 (win_amd64 wheel) bundles FFmpeg 9.0.2-essentials_build.
+imageio-ffmpeg==0.8.2
+certifi==2026.11.20

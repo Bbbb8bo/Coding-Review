@@ -2,8 +2,9 @@
 
 A3 bootstrap checks, A4 synthetic-fixture record interfaces, B1 deterministic
 synthetic-video generation, B2 occlusion-pair generation, B5 E1 analytic
-calibration, and B3 Moving MNIST public-data access, verification, and sealing
-for a temporal video-prediction study. A3 provides a portable pilot configuration, a read-only
+calibration, B3 Moving MNIST public-data access, verification, and sealing, and
+B4 KTH public-data access, verification, and sealing for a temporal
+video-prediction study. A3 provides a portable pilot configuration, a read-only
 artifact-location check, and standard-library unit tests. A4 adds validated
 split manifests, run manifests, long-form metric tables, batch checks, and
 evaluation pairing for synthetic-fixture pilot records. B1 adds SYN-01
@@ -15,12 +16,19 @@ B5 adds fixed-example/dev analytic controls, the equal-weight pair lower-bound
 identity, failure controls, and a labeled self-contained calibration SVG. B3
 adds explicit public-data acquisition/sealing, isolated MNIST-train source
 pools, a documented local two-digit protocol, A4 sample manifests, and v2
-verification/byte-accounting without training a model.
+verification/byte-accounting without training a model. B4 adds KTH action
+data access, the official subject partition, a derived video-prediction
+window protocol, isolated real-video decoding, and independent verification;
+it does not add KTH model code, training, GPU work, or formal evaluation.
 
 A3/A4/B1/B2/B5 data are `synthetic_fixture`; B3 raw inputs are public MNIST
 training files plus the sealed author Moving MNIST test file, which is never
 decoded or used for train/dev before E4 freeze, and B3 generated rows use
-`moving_mnist_local_protocol`. A4 does not implement models, perturbation
+`moving_mnist_local_protocol`. B4 KTH raw inputs are the official sequence
+table and the official boxing action archive; B4 generated rows use
+`kth_actions_derived_v1` and are labeled `real_kth` or `synthetic_fixture`.
+The B4 sealed KTH test subjects are metadata only and never decoded, extracted
+into frames, or written to A4. A4 does not implement models, perturbation
 generation, metric computation, statistical analysis, or formal test access.
 B5 does not train a model; its known-appearance analytic repaint is a
 deterministic calibration control, not a learned predictor. No example, fixture,
@@ -36,6 +44,11 @@ training or a paper has been reproduced.
   reproduction. The supported range remains Python 3.11 and 3.12.
 - `requirements-bootstrap.txt` contains comments only; the bootstrap stage has
   no third-party dependencies, so there is nothing to install.
+- Real KTH AVI decoding and explicit KTH HTTPS fetching use the optional
+  isolated dependencies in `requirements-kth.txt`:
+  `imageio-ffmpeg==0.8.2` (bundled FFmpeg `9.0.2-essentials_build`) and
+  `certifi==2026.11.20`. The upstream B3-v3 suite and the B4 offline fixture
+  tests import neither package. Install them only in an isolated environment.
 
 ## Clean virtual environment
 
@@ -56,9 +69,29 @@ python3.12 -m venv .venv
 . .venv/bin/activate
 ```
 
-No `pip install` step is needed. Run the commands below from the repository
-root; spaces and non-ASCII characters in the working directory and its parents
-are supported.
+No `pip install` step is needed for the standard-library stages. For real B4
+KTH video decoding and explicit KTH fetching, create a separate isolated
+environment and install only the pinned optional dependencies:
+
+Windows PowerShell:
+
+```powershell
+py -3.12 -m venv .venv-kth
+.\.venv-kth\Scripts\python.exe -m pip install -r requirements-kth.txt
+```
+
+Linux:
+
+```bash
+python3.12 -m venv .venv-kth
+.venv-kth/bin/python -m pip install -r requirements-kth.txt
+```
+
+The B4 offline fixtures and the upstream B3-v3 tests do not need this
+environment. Do not install these packages into the system interpreter.
+
+Run the commands below from the repository root; spaces and non-ASCII
+characters in the working directory and its parents are supported.
 
 ```text
 python -B -m temporal_review.bootstrap --config configs/pilot.toml --root "../本地科研 空间" --check
@@ -1364,11 +1397,258 @@ The IDX, `.npy` float32, and author axis-order fixture helpers are
 standard-library only. The author test file's `.npy` is never read by the
 float32 sequence reader.
 
+## B4 KTH public-data access, verification, and sealing
+
+B4 adds KTH action-data access, the official subject partition, a derived
+video-prediction window protocol, isolated real AVI decoding, A4-compatible
+rows, and independent raw-to-manifest verification. It does not add a model,
+training, GPU work, B6, evaluation, or a KTH action-recognition benchmark
+result. The sealed test subjects are never decoded, frame-extracted, or
+written to A4. This repository's windows are a derived engineering protocol,
+not the original KTH action-recognition evaluation.
+
+### Official source, license, and subject partition
+
+The official KTH page is `https://www.csc.kth.se/cvap/actions/` and the
+official 1-based closed segment table is
+`https://www.csc.kth.se/cvap/actions/00sequences.txt`. The database is
+available for non-commercial use; cite Christian Schuldt, Ivan Laptev and
+Barbara Caputo, *Recognizing Human Actions: A Local SVM Approach*, Proc. ICPR
+2004, Cambridge, UK. B4 records the official page, table URL, license
+statement, and citation in `configs/kth_subjects.json` and in every A4 row's
+parameters. The official page describes 25 subjects, 6 actions, 4 scenarios,
+2391 sequences, 25 fps, and 160 x 120 frames.
+
+`configs/kth_subjects.json` is a strict `kth-subjects-v1` partition:
+
+| Split | Official people |
+| --- | --- |
+| train | `11, 12, 13, 14, 15, 16, 17, 18` |
+| dev | `19, 20, 21, 23, 24, 25, 01, 04` |
+| sealed test | `22, 02, 03, 05, 06, 07, 08, 09, 10` |
+
+All 25 people must appear exactly once, with no swapped ownership, missing
+person, duplicate person, or alternate split labels. The loader validates the
+JSON schema, exact per-split order, complete 25-person ownership, and (when
+present) the official table header. The table parser requires 600 unique
+person/action/scenario rows (25 x 6 x 4) and 2391 segments. It reports, rather
+than silently repairs, the official anomalies: 1 `*missing*` media row, 9
+overlapping segment pairs, 0 reversed segments, and 964 gaps between annotated
+segments.
+
+The sealed test people `22, 02, 03, 05, 06, 07, 08, 09, 10` are metadata only:
+official subject list, filenames, and segment metadata may be recorded, but no
+test video is decoded, frame-extracted, evaluated, or written to A4. A4 rows
+contain only `train` and `dev`; `pilot_check` is never used. The sealed
+metadata file and the archive extraction report record test member names, but
+test members are never opened for extraction.
+
+### Derived window protocol and preprocessing
+
+The table's `start-end` intervals are 1-based closed. B4 records both the
+original 1-based closed interval and the converted 0-based half-open interval;
+conversion is exact and is not inferred from file length. For each annotated
+segment, a valid window must contain 20 consecutive frames, start at that
+segment's start frame, and advance by a stride of 20. A window may not cross a
+segment boundary. A 19-frame segment yields no window, a 20-frame segment
+yields one, and a 21-frame segment yields one window with one unused annotated
+frame; the skip reason and leftover count are recorded. There is no silent
+truncation and no synthetic replacement for a missing sample.
+
+The fixed preprocessing is:
+
+1. Decode the native KTH AVI at 25 fps, 160 x 120, with the isolated pinned
+   `imageio-ffmpeg==0.8.2` and its bundled FFmpeg `9.0.2-essentials_build`
+   using `pix_fmt=gray`, 8 bits per pixel. No frame interpolation is used.
+2. Convert grayscale bytes to area-overlap weights and resize 160 x 120 to
+   64 x 48 (`kth-gray-area-v1`, fixed implementation in
+   `temporal_review/kth.py`).
+3. Pad 8 zero rows above and 8 zero rows below, giving 64 x 64.
+4. Normalize to little-endian float32 in [0, 1] and assemble
+   `[20, 1, 64, 64]`.
+
+For a window starting at absolute 0-based video frame `s`, the A4 origin is
+`s + 9`; `frame_ids` are the long input `s..s+9`, the short input is the last
+two of that input (`s+8..s+9`), and the target is `s+10..s+19`. Absolute video
+frame numbers are retained everywhere. A4's `source_sha256` is the full
+20-frame pixel hash, `protected_tail_sha256` is the last-two-frame hash, and
+`target_sha256` is the ten-frame target hash; the source AVI SHA-256 is kept
+separately in `parameters.source_file_sha256`. A full annotated-segment
+pixel hash is also recorded in `parameters.segment_sha256` and reported
+across splits. `subject_id` and `group_id` are person-level, `source_id`
+identifies the source video, and `sample_id` uniquely identifies video,
+segment, and window start.
+
+### Isolated dependencies and explicit acquisition
+
+Real KTH decoding and HTTPS fetching are explicit and separate from offline
+generation:
+
+```powershell
+# One-time isolated environment; do not install into the system interpreter.
+py -3.12 -m venv .venv-kth
+.\.venv-kth\Scripts\python.exe -m pip install -r requirements-kth.txt
+
+# KTH's server certificate chain needs a trusted CA bundle in this environment.
+# certifi is installed in the isolated environment; this is not a TLS bypass.
+$ca = ".\.venv-kth\Lib\site-packages\certifi\cacert.pem"
+
+# Explicit official HTTPS downloads. No command below runs automatically.
+.\.venv-kth\Scripts\python.exe -B -m temporal_review.kth fetch-table --raw-root <raw-root> --ca-bundle $ca
+.\.venv-kth\Scripts\python.exe -B -m temporal_review.kth fetch-action --raw-root <raw-root> --action boxing --ca-bundle $ca
+
+# Extract only selected train/dev members after explicit validation.
+.\.venv-kth\Scripts\python.exe -B -m temporal_review.kth extract-action `
+  --raw-root <raw-root> --action boxing --subjects configs/kth_subjects.json `
+  --source-key person11_boxing_d1 --source-key person12_boxing_d1 `
+  --source-key person19_boxing_d1 --source-key person20_boxing_d1
+```
+
+`fetch-table` and `fetch-action` are the only B4 commands that may use the
+network. They require explicit URLs (the official HTTPS page/table/archive),
+record the URL, actual byte count, locally computed SHA-256, download time,
+license, and citation in `<raw-root>/kth_acquisition.json`, and never overwrite
+an existing file. The KTH page publishes no SHA-256 digest, so the recorded
+SHA-256 is a local first-seen digest, not a publisher signature. The full
+archive is downloaded and its central-directory member names, relative paths,
+types, and duplicates are validated. Only selected train/dev members are
+extracted; selected members' ZIP CRCs are checked during extraction, and
+existing extracted files are reused only when their SHA-256 matches the
+archive member. A partially downloaded archive is never used. The sealed test
+members are recorded as `sealed_test_members` and are never extracted.
+
+The B4-v1 acquisition used the official table (38,292 bytes, SHA-256
+`4a1287ee0318ea6662c74fe66d4cfdadeb627996d1c34ac2fed38e628ab1eb4b`) and the
+official `boxing.zip` (194,498,294 bytes, SHA-256
+`09437744bd760b3ba628d0315d12e2b6a7f86f5fbd41a316583bb4e3d5f09f20`,
+100 AVI members: 25 persons x 4 scenarios, 36 of them sealed test). The
+engineering evidence uses four of those members: `person11_boxing_d1`,
+`person12_boxing_d1`, `person19_boxing_d1`, and `person20_boxing_d1`, two
+train and two dev people. No test AVI was extracted. Raw KTH files live outside
+the code tree and are supplied through `<raw-root>`; the code tree contains no
+dataset, cache, environment, logs, or machine paths.
+
+### Offline generation, evidence, and verification
+
+```powershell
+.\.venv-kth\Scripts\python.exe -B -m temporal_review.kth generate `
+  --raw-root <raw-root> --output <new-evidence-directory> `
+  --config configs/pilot.toml --subjects configs/kth_subjects.json `
+  --action boxing --source-key person11_boxing_d1 `
+  --source-key person12_boxing_d1 --source-key person19_boxing_d1 `
+  --source-key person20_boxing_d1
+
+.\.venv-kth\Scripts\python.exe -B -m temporal_review.kth verify `
+  --raw-root <raw-root> --output <new-evidence-directory> `
+  --config configs/pilot.toml --subjects configs/kth_subjects.json
+```
+
+`generate` is offline: it decodes only existing extracted train/dev videos,
+writes a new dedicated evidence directory, and refuses an existing output path.
+It writes the A4 manifest at `data/derived/split.jsonl`, float32 sequences at
+`sequences/train_sequences.npy` and `sequences/dev_sequences.npy` with shape
+`[N,20,1,64,64]`, source and table reports, sealed test metadata, its selection
+record, and (for the real run) the raw acquisition record. No other task's
+`split.jsonl` is reused. `verify` independently re-decodes the raw train/dev
+AVIs, reconstructs the expected windows and sample set from the official
+table, official subject config, and fixed window/preprocessing rules, then
+compares every row field, full/last-two/target hash, stored pixel, and source
+file SHA. It does not accept a manifest-internal-only check. It also reports
+per-split people, videos, segments, windows, action coverage, and cross-split
+intersections of people, source-file SHA-256 values, full-window SHA-256
+values, and full-segment SHA-256 values.
+
+The B4-v1 engineering evidence generated 75 real windows: train 42 windows
+from persons `11` and `12` (2 videos, 8 segments), dev 33 windows from
+persons `19` and `20` (2 videos, 8 segments), all boxing scenario `d1`.
+Cross-split intersections were 0 for people, source files, full windows, and
+full segments. The table anomaly report retained all 600 rows and 2391
+segments and reported 1 missing-media row, 9 overlaps, and 964 gaps. The
+independent verification passed with 75 rows and 0 test rows. These are
+engineering samples, not model results. The synthetic offline fixture used by
+the tests generates 16 labeled `synthetic_fixture` windows (8 train, 8 dev)
+from two people per split and never references real KTH data.
+
+B4's source is `temporal_review/kth.py` and `temporal_review/kth_io.py`; the
+subject config is `configs/kth_subjects.json`, dependencies are pinned in
+`requirements-kth.txt`, and tests are in `tests/test_kth.py`. Missing real
+videos, out-of-range segments, 19/20/21-frame boundaries, short/long-window
+alignment, bad frames, test-person rejection before a decoder is opened, and
+archive path/type/duplicate/test-extraction cases are reported or rejected
+rather than silently repaired.
+
+### B4 v2 source and person revalidation
+
+B4 v2 is a remediation of B4 v1 on the same four train/dev videos
+(`person11_boxing_d1`, `person12_boxing_d1`, `person19_boxing_d1`,
+`person20_boxing_d1`), the same official table and subject configuration, the
+same window/preprocessing rules, and the same 42+33 A4 rows. It preserves the
+B4 v1 evidence and adds the following checks.
+
+1. **Trusted ownership at every real entry point.** The low-level
+   `temporal_review.kth_io.extract_action_archive` now requires the complete exact official
+   25-person 8/8/9 mapping and the exact official table header *before* opening
+   the archive's central directory or any member. A swapped `02`/`11` mapping
+   with the same total counts is rejected before member reads. The member
+   opener is instrumented in the tests to prove zero `ZipFile.open` calls under
+   both the normal test-only case and the swapped mapping. `build_real_catalog`,
+   generation, verification, fixture loading, sealed-test metadata, reporting,
+   and sample iteration all revalidate the immutable official partition rather
+   than trusting a caller's mutable split labels.
+2. **Source identity independent of the current filename.** Real generation and
+   verification require `<raw-root>/kth_acquisition.json`. Before decoding, each
+   selected key is checked against the original local extraction record bound
+   to the action archive SHA-256: table SHA-256/length, archive SHA-256/length,
+   filename, ZIP member name, person/action/scenario, split, extracted byte
+   length, extracted SHA-256, and the `extracted=True` or `reused=True`
+   evidence flag. The current extracted file must have exactly that length and
+   SHA-256. Training/development file swaps, one-byte changes, wrong member
+   bindings, missing manifests, and changed table bytes all fail before the
+   decoder is called. No current filename or delivery `source_manifest.json`
+   is used to rewrite the baseline. The acquisition record is read from the
+   raw tree; it is never created or repaired by generation or verification.
+   A trusted archive digest already recorded by the explicit fetch step may be
+   supplied to extraction, so the extractor need not hash the complete archive
+   (which contains sealed test members) by default.
+3. **Complete explicit source-key selection.** Explicit `source_keys` must be a
+   non-empty list/tuple of unique strings; every key must exist in the official
+   table, match the selected actions, map to a trusted official train/dev
+   person, and have a matching trusted acquisition member plus current file.
+   Missing requested keys, duplicate keys, unknown keys, action conflicts,
+   sealed-test people, empty selections, and wrong container types are rejected
+   rather than filtered away. Requested sets must equal the set actually built.
+   A valid subset is allowed; no unselected action/person/scenario must be
+   acquired. Reordered explicit keys and reordered A4 rows remain valid.
+4. **Partial action inventories are explicit, not full success.** With no
+   explicit `source_keys`, the catalog inventories all official train/dev rows
+   for the selected actions, retains every missing key and reason, and computes
+   `coverage` with `expected`, `available`, `missing`, and
+   `action_inventory_complete`. A partial inventory can generate/verify its
+   available windows, but the verification result is `success=false`; only an
+   explicit, fully available requested set is `success=true`. B4-v2's own
+   evidence keeps the explicit four-key selection, so it verifies those 75
+   windows as complete while its report truthfully marks the wider boxing
+   train/dev action inventory as partial (4 available of 64 expected).
+
+The B4-v2 test suite retains the original 184 tests and adds seven B4-v2
+regression tests, for 191 total. The B4-v2 real verification output includes
+the coverage object; the explicit four-key selection is complete, the boxing
+action inventory is not, and the A4/sequence data remain byte-identical to the
+B4-v1 75-window evidence (4 people, 16 segments, 42+33 windows, 1,500 window
+frames). The B4-v2 evidence directory reuses those verified files and adds the
+v2 verification, positive/negative results, baseline digest comparison,
+commands, and change note. No sealed-test video is extracted; no test ZIP member is opened,
+decompressed, or decoded by B4-v2 generation, verification, or tests. The
+recorded acquisition archive digest is used. No network, Git, model, training,
+GPU, B6, or formal evaluation is used. B4 v2 remains limited to the acquired boxing d1
+train/dev material.
+
 ## Tests
 
 `python -B -m unittest discover -s tests -v` runs the retained A3/A4 tests
 (72 tests), the retained B1-v2 tests (25 tests), the B2 tests (28 tests), the
-B5 tests (19 tests), and the B3 tests (29 tests), for `173` total tests. The suite uses standard-library
+B5 tests (19 tests), the B3 tests (29 tests), and the B4 tests (18 tests), for
+`191` total tests. The suite uses standard-library
 temporary directories,
 checks CLI exit codes and stdout through subprocesses, exercises Unicode and
 space-containing paths, covers the complete A4 main comparison (three samples,
@@ -1460,6 +1740,31 @@ counts, and verify that a second write to the same evidence directory is refused
 Default generation/verification tests are offline; the fetch tests mock the
 public network calls.
 
+The B4 tests (18 tests) use small offline synthetic decode fixtures and
+temporary directories, never real KTH sealed data, a real download, or the
+optional decoder package. The retained 11 tests cover the exact 25-person
+ownership checks, wrong/duplicate/missing person configurations, table
+1-based-to-0-based conversion, missing/duplicate table rows and
+overlap/reversal/gap reporting, 19/20/21-frame and cross-segment windows, real
+filename/label mismatch and missing-video mapping, ZIP member path/type/duplicate
+validation and train/dev-only selection, a test-person rejection that proves the
+fake decoder was not called before the error, short/long-window suffix alignment,
+full window/last-two/target hashes, A4 off-by-one, source/target hash and pixel
+tampering rejection, legal A4 row reordering, limit/batch/last-batch and
+source-enumeration invariance, a 16-window `synthetic_fixture` end-to-end
+generation plus independent `verify`, bad frame/metadata rejection, and
+out-of-range segment reporting. The seven B4-v2 tests add: instrumented
+`ZipFile.open` proof for the normal test-only and swapped 02/11 mapping cases;
+explicit source-key rejections before decode (absent, duplicate, unknown, action
+conflict, sealed test, empty, wrong type); partial action-inventory coverage
+with `success=false`; compatibility of `extracted=True` and `reused=True`
+acquisition records; source identity mutations before decode (train/dev swap,
+one-byte change, wrong member binding, missing manifest, changed table bytes);
+out-of-order selection/A4 row acceptance; and missing-row/subject/split/origin/
+target-A4 tampering rejection. The default test command runs without
+`imageio-ffmpeg`; the real isolated decoder was measured separately at
+`imageio-ffmpeg==0.8.2` with FFmpeg `9.0.2` on the four B4-v1 raw videos.
+
 Out of scope for A4: model implementation, perturbation generation, metric or
 statistical computation, GPU configuration, the formal test set, GitHub
 uploads, and later stages.
@@ -1467,6 +1772,14 @@ uploads, and later stages.
 Out of scope for B3: training, GPU work, KTH, model implementation, formal test
 evaluation, author-file decoding before E4, third-party substitutes for the
 author test file, dataset uploads, and later stages.
+
+Out of scope for B4: KTH model implementation, training, GPU work, B6,
+perturbation or metric code, formal KTH evaluation, decoding/extracting or
+evaluating sealed test subjects, using an alternative KTH partition, TLS
+verification bypasses, unverified dataset substitutes, committing KTH data or
+environments to the code tree, and later stages. The B4 engineering windows
+remain a derived protocol; B6 must independently recheck the statistical
+boundaries and coverage.
 
 Out of scope for B5: training, GPU work, real/formal data, model implementation,
 statistical evaluation, paper figures, network downloads, and later B stages
