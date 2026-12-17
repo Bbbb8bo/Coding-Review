@@ -1,20 +1,23 @@
 # Coding-Review
 
 A3 bootstrap checks, A4 synthetic-fixture record interfaces, B1 deterministic
-synthetic-video generation, and B2 occlusion-pair generation for a temporal
-video-prediction study. A3 provides a portable pilot configuration, a read-only
-artifact-location check, and standard-library unit tests. A4 adds validated
-split manifests, run manifests, long-form metric tables, batch checks, and
-evaluation pairing for synthetic-fixture pilot records. B1 adds SYN-01
-constant-velocity and SYN-02 constant-acceleration grayscale videos,
-pixel-only kinematic recovery, canonical pixel hashes, and A4 split-manifest
-adaptation. B2 adds SYN-03 equal-weight horizontal pairs entering one static
-occlusion band, observed-pixel hashing, and an explicit fixed-pair SVG export.
+synthetic-video generation, B2 occlusion-pair generation, and B5 E1 analytic
+calibration for a temporal video-prediction study. A3 provides a portable pilot
+configuration, a read-only artifact-location check, and standard-library unit
+tests. A4 adds validated split manifests, run manifests, long-form metric
+tables, batch checks, and evaluation pairing for synthetic-fixture pilot
+records. B1 adds SYN-01 constant-velocity and SYN-02 constant-acceleration
+grayscale videos, pixel-only kinematic recovery, canonical pixel hashes, and
+A4 split-manifest adaptation. B2 adds SYN-03 equal-weight horizontal pairs
+entering one static occlusion band, observed-pixel hashing, and an explicit
+fixed-pair SVG export. B5 adds fixed-example/dev analytic controls, the
+equal-weight pair lower-bound identity, failure controls, and a labeled
+self-contained calibration SVG.
 
-All A3/A4/B1/B2 data are `synthetic_fixture`. A4 does not implement models,
+All A3/A4/B1/B2/B5 data are `synthetic_fixture`. A4 does not implement models,
 perturbation generation, metric computation, statistical analysis, or formal
-test access. B2 does not implement B5 complete lower-bound checks, models,
-statistical evaluation, training, GPU work, or paper figures. No example,
+test access. B5 does not train a model; its known-appearance analytic repaint is
+a deterministic calibration control, not a learned predictor. No example,
 fixture, or engineering test is a model result. This repository does not claim
 that GPU training or a paper has been reproduced.
 
@@ -59,9 +62,14 @@ python -B -m temporal_review.synthetic --roundtrip --limit 2
 python -B -m temporal_review.synthetic --full-audit
 python -B -m temporal_review.occlusion --full-audit
 python -B -m temporal_review.plot_occlusion --output ../B2-v1-preview.svg
+python -B -m temporal_review.calibration --dev-limit 2 --output <new-evidence-directory>
+python -B -m temporal_review.calibration --all-dev --output <new-evidence-directory>
 ```
 
-The last five commands are the B1/B2 commands. The B1 sample command prints
+The last seven commands are the B1/B2/B5 commands. The B5 calibration command
+runs fixed examples plus a small dev prefix by default and includes the explicit
+`--all-dev` option for all 128 dev groups per mechanism. Its output directory
+must be new; existing paths are refused. The B1 sample command prints
 fixed and generated group/sample summaries without saving frames or manifests.
 The B1 `--roundtrip` form combines both mechanisms and all three splits, writes
 one `split.jsonl` into an automatically removed temporary root, reads it back,
@@ -1017,8 +1025,8 @@ pixels at `t = -9, -2, -1, 0, +1, +2, +10`. It marks the history/future
 boundary, direction labels, and each time label outside the 64x64 image cells,
 which are embedded as base64 PNG data. The command requires `--output`; without
 it, no file is written. It refuses to overwrite an existing path and uses no
-hardcoded default location. The example command writes the SVG to
-`../B2-v1-preview.svg` relative to the repository root.
+hardcoded default location. The checked example image is saved outside the code
+directory at `../B2-v1-preview.svg` relative to this repository.
 
 ### B2 entry points
 
@@ -1033,11 +1041,147 @@ The main B2 entry points are `OcclusionMask`, `apply_occlusion`,
 `temporal_review.plot_occlusion` provides `build_fixed_comparison_svg`,
 `write_fixed_comparison_svg`, and its explicit CLI.
 
+## B5 E1 analytic calibration
+
+B5-v2 provides an engineering calibration of the synthetic mechanisms, not a
+trained model. It uses only fixed examples and the dev split, loads one group at
+a time, records each group, and never uses `pilot_check` for a decision. The
+default calibration uses two dev groups per mechanism; `--all-dev` uses all 128
+dev groups for SYN-01, SYN-02, and SYN-03. The fixed examples are always
+included and are written to separate files from dev.
+
+All record-producing entry points share one group/member check. Every group and
+member must use the underlying `dev` split, including fixed examples. The suite
+label is either `fixed` or `dev` and must match `group.fixed_example` and each
+member's flag; omitting `suite` infers it from `fixed_example`, while an
+explicitly conflicting or unknown suite is rejected rather than relabeled.
+SYN-01 checks its single member's ownership, mechanism, group index, split,
+fixed-example flag, index, and weight in the same way as the pair mechanisms.
+
+### Analytic controls
+
+- SYN-01 uses the B1 two-frame centroid extrapolation (`x` from frames 8 and 9,
+  constant velocity) for the ten future steps. It checks the recovered positions
+  against the post-hoc true positions and checks pixel MSE against the observed
+  target. The pixel repaint uses the given appearance.
+- SYN-02 uses the B1 three-frame second-difference acceleration recovery for each
+  member, checks its positions and pixel MSE, and explicitly labels the repaint
+  as an analytic oracle control with the given appearance, not a trained model.
+- A regression test replaces all ten future frames with zeros or NaNs and
+  confirms that SYN-01 and SYN-02 recovery positions, anchors, velocities,
+  accelerations, and rendered frames are unchanged.
+- SYN-03 uses only the actual observed occlusion-masked frames. Its common
+  predictions use the shared observed last history frame repeated for ten
+  steps (`last_frame_copy`) and an all-zero output (`zero_output`). The
+  post-hoc midpoint `M = (A+B)/2` is computed from both targets and is labeled a
+  mathematical reference, not a common-input prediction. Unoccluded frames,
+  coordinates, and member IDs are not used to construct the common prediction;
+  a regression test changes those auxiliary fields and confirms unchanged
+  numerical pair results.
+
+### Pair lower-bound identity
+
+For each SYN-02 and SYN-03 pair, B5 checks that the group has two equal-weight
+members in the same split, the last two observed frames are byte-identical in
+canonical little-endian float32 bytes, an early-history frame differs
+numerically, and the entire ten-frame future differs. Before these pair checks,
+every observed member frame array must have the protocol shape (20 frames of
+64x64 float32 values) and contain only finite pixels; SYN-01 member controls
+apply the same shape/finite validation. SYN-03 uses only its observed occluded
+frames and never reads the audit-only unoccluded truth. It then uses float64 MSE
+averaged equally over all ten steps, the channel, and all 64x64 pixels:
+
+```text
+(MSE(Z,A) + MSE(Z,B)) / 2 = MSE(Z,M) + MSE(A,B) / 4
+M = (A+B)/2
+lower bound = MSE(A,B) / 4
+```
+
+A pair must have a single common prediction Z; target-specific outputs A and B
+are rejected even if each apparent per-member error is zero. Every pair's
+whole-ten-step lower bound must be positive, while individual prediction steps
+may legitimately have a zero lower bound (for example, SYN-03's fully occluded
+`t = +1`). The identity is verified stepwise and over the whole sequence at an
+absolute residual tolerance of `1e-10`. The midpoint reaches the lower bound;
+the midpoint is target-dependent and is not a model. The identity is scoped to
+identical suffixes, deterministic common predictions, and equal-weight pair
+targets, and is not a general lower bound for arbitrary video prediction.
+
+### Failure controls
+
+`e1_failures.csv` contains separately labeled rejected cases, never mixed into
+the normal tables: target-specific future-read A/B outputs (apparent error zero
+but outputs differ), last-frame tampering, identical targets, pair misalignment,
+non-equal weights, a missing member, wrong shape, and NaN. The future-read cases
+also report their positive lower bound and apparent-zero errors. A hand scalar
+case `A=0, B=1, Z=0` is tested independently for lower bound `0.25` and average
+error `0.5`; the midpoint value `0.5` reaches the bound.
+
+The unit regression suite uses the real record-producing APIs to verify that
+invalid inputs are rejected: a fixed SYN-01 group and member relabeled to
+`pilot_check`, a SYN-01 member with a foreign `group_id`, explicit suite
+conflicts on SYN-01/SYN-02 calls, NaN or infinite observed pixels, a NaN that
+must not masquerade as an early-history difference, and a negative-zero byte
+change in the two protected frames. The latter is numerically equal to `+0.0`
+but fails the canonical float32 byte check and is reported as a byte regression,
+not a visible-value difference.
+
+### Evidence output
+
+`python -B -m temporal_review.calibration --output <new-directory>` runs the
+default fixed examples plus two dev groups per mechanism. Adding `--all-dev`
+runs all 128 dev groups per mechanism with the fixed examples. The command
+writes only to an explicitly specified new directory and refuses an existing
+path. The checked full-dev evidence is at `../B5-v2-evidence` (relative to this
+repository), with stage `E1-B5-v2`.
+That run has `128` dev groups per mechanism, `11,610` per-step rows, `1,161`
+whole-sequence summary rows, maximum pair-identity residual
+`6.939e-18`, all normal controls passing, and all `9` listed failure controls
+rejected. The output contains:
+
+- `e1_steps_fixed.csv` and `e1_steps_dev.csv`: per-group, per-member/pair,
+  per-prediction-step normal records.
+- `e1_summary_fixed.csv` and `e1_summary_dev.csv`: whole-sequence normal results.
+- `e1_failures.csv`: rejected failure controls, separate from normal results.
+- `check_table.md`: concise normal check table with fixed and dev separated. Its
+  `zero-bound group-steps` column counts each `(suite, mechanism, group_id,
+  prediction_step)` once after confirming all three pair methods report the
+  same lower bound. `zero-bound method rows` is a separately labeled count of
+  per-method CSV rows; SYN-01 has no pair lower bounds and is shown as `N/A`.
+  In the checked full-dev run SYN-03 has `1` fixed and `179` dev zero-bound
+  group-steps, corresponding to `3` and `537` method rows.
+- `e1_calibration.svg`: one labeled, self-contained SVG comparing correct
+  common-prediction controls with the target-specific future-read violation.
+  Numeric values and decisions sit in a fixed right-hand column, and the figure
+  note separately identifies the post-hoc midpoint as using both future targets
+  and serving only as a post-hoc mathematical reference.
+- `run_metadata.json`: stage, tolerances, group counts, stages, maximum residual,
+  maximum position/pixel errors, pass decisions, and generator versions.
+
+CSV rows preserve mechanism, split, suite, group/pair/member identifiers,
+generator version, method, prediction step, error, lower bound, residual,
+decision, and source/protected-tail/target pixel hashes. Raw pixel hashes come
+from the observed frames (for SYN-03, the occlusion-masked observed frames).
+Fixed and dev files are separate, and failure rows are separate. The output is
+an engineering calibration, not a training result or a new benchmark score.
+
+### B5 entry points
+
+`temporal_review.calibration` provides `CalibrationError`,
+`LowerBoundComponents`, `lower_bound_components`, `validate_common_prediction`,
+`evaluate_common_pair`, `validate_pair_group`, `pair_lower_bound_records`,
+`member_analytic_records`, `resolve_dev_limit`, `run_calibration`,
+`build_failure_examples`, `write_evidence`, and the explicit CLI.
+`temporal_review.plot_calibration` provides `build_calibration_svg`. The stage
+uses the frozen B1-v2/B2-v1 generators and does not modify their sampling,
+pixels, splits, versions, or plotting.
+
 ## Tests
 
 `python -B -m unittest discover -s tests -v` runs the retained A3/A4 tests
-(72 tests), the retained B1-v2 tests (25 tests), and the B2 tests (28 tests),
-for `125` total tests. The suite uses standard-library temporary directories,
+(72 tests), the retained B1-v2 tests (25 tests), the B2 tests (28 tests), and
+the B5 tests (19 tests), for `144` total tests. The suite uses standard-library
+temporary directories,
 checks CLI exit codes and stdout through subprocesses, exercises Unicode and
 space-containing paths, covers the complete A4 main comparison (three samples,
 70 rows each, 60 clean and 150 shuffle rows), merges and shuffles two-plus-one
@@ -1083,12 +1227,31 @@ ten-frame target rejected for identical target hashes while retained history is
 preserved, and missing or malformed tail/target digests rejected. The heavy B2
 full audit is a separate explicit command, not a unit test.
 
+The B5 tests cover the independent hand scalar case (`A=0, B=1, Z=0`, lower bound
+`0.25`, average error `0.5`), the full identity for fixed SYN-02/SYN-03 pairs,
+last-frame and all-zero common predictions, the midpoint reaching the bound,
+whole lower-bound positivity with legitimately zero step lowers, equal-weight
+pair structural checks, the required rejected failure mutations (last-frame
+tamper, same target, misalignment, non-equal weights, missing member, wrong
+shape, NaN, and target-specific future read), common-prediction output
+identity, unoccluded/coordinate/member-ID independence of the common pair
+results, future-masked analytic recovery invariance, fixed/dev separation,
+group/member ownership and fixed-example/suite consistency, suite inference on
+fixed and ordinary dev groups for both member-control and pair mechanisms,
+pre-pair frame shape/finite validation (including NaN/infinite pixels, a NaN
+that must not count as an early-history difference, and a negative-zero byte
+regression), deduplicated zero-bound group-step units, explicit new-output-only
+evidence writing, no-overwrite behavior, required CSV fields and raw hashes,
+and the self-contained labeled SVG with its fixed value column and post-hoc
+note. The full 128-group dev calibration is exercised by the explicit command,
+not by the unit suite.
+
 Out of scope for A4: model implementation, perturbation generation, metric or
 statistical computation, GPU configuration, the formal test set, GitHub
 uploads, and later stages.
 
-Out of scope for B1/B2: B5 complete lower-bound checks, models, statistical
-evaluation, paper figures, training, GPU work, real data, formal test access,
-network downloads, and later B stages. The B1-v2 code and its generated results
-remain frozen in this B2 delivery. Fixed examples and these tests are
-engineering validation, not model results.
+Out of scope for B5: training, GPU work, real/formal data, model implementation,
+statistical evaluation, paper figures, network downloads, and later B stages
+beyond the E1 synthetic calibration. The B1-v2 and B2-v1 generators and their
+results remain frozen. Fixed examples and these tests are engineering
+validation, not model results.
