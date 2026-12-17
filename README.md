@@ -1,20 +1,26 @@
 # Coding-Review
 
-A3 bootstrap checks and A4 synthetic-fixture record interfaces for a temporal
-video-prediction study. A3 provides a portable pilot configuration, a
-read-only artifact-location check, and standard-library unit tests. A4 adds
-validated split manifests, run manifests, long-form metric tables, batch
-checks, and evaluation pairing for synthetic-fixture pilot records.
+A3 bootstrap checks, A4 synthetic-fixture record interfaces, and B1
+deterministic synthetic-video generation for a temporal video-prediction study.
+A3 provides a portable pilot configuration, a read-only artifact-location
+check, and standard-library unit tests. A4 adds validated split manifests, run
+manifests, long-form metric tables, batch checks, and evaluation pairing for
+synthetic-fixture pilot records. B1 adds SYN-01 constant-velocity and SYN-02
+constant-acceleration grayscale videos, pixel-only kinematic recovery,
+canonical pixel hashes, and A4 split-manifest adaptation.
 
-All A4 data are `synthetic_fixture`. This stage does not implement models,
+All A3/A4/B1 data are `synthetic_fixture`. A4 does not implement models,
 perturbation generation, metric computation, statistical analysis, or formal
-test access, and no example or fixture is a research result. It does not claim
-that GPU training or a paper has been reproduced.
+test access. B1 does not implement B2 occlusion, B5 complete lower-bound
+checks, models, statistical evaluation, training, GPU work, or paper figures.
+No example, fixture, or engineering test is a model result. This repository
+does not claim that GPU training or a paper has been reproduced.
 
 ## Requirements
 
 - Python 3.11 or 3.12 using only the standard library (`tomllib`, `pathlib`,
-  `argparse`, and `unittest` are part of it).
+  `argparse`, `unittest`, `array`, `struct`, `hashlib`, and `random` are part
+  of it).
 - `.python-version` records `3.12.16` as the reference interpreter for local
   reproduction. The supported range remains Python 3.11 and 3.12.
 - `requirements-bootstrap.txt` contains comments only; the bootstrap stage has
@@ -46,11 +52,21 @@ are supported.
 ```text
 python -B -m temporal_review.bootstrap --config configs/pilot.toml --root "../本地科研 空间" --check
 python -B -m unittest discover -s tests -v
+python -B -m temporal_review.synthetic --split dev --limit 2
+python -B -m temporal_review.synthetic --roundtrip --limit 2
+python -B -m temporal_review.synthetic --full-audit
 ```
 
-`--root` may be absent and is never created by the bootstrap check. `--config`
-and `--root` are resolved relative to the caller's current working directory;
-the four values under `[paths]` are resolved relative to the root.
+The last three commands are the B1 commands. The sample command prints fixed
+and generated group/sample summaries without saving frames or manifests. The
+`--roundtrip` form combines both mechanisms and all three splits, writes one
+`split.jsonl` into an automatically removed temporary root, reads it back, and
+checks persistence. The `--full-audit` form regenerates the full default scale
+and reports the six cross-split trajectory intersections computed from actual
+image centroids; it writes no files. `--root` may be absent and is never created
+by the bootstrap check. `--config` and `--root` are resolved relative to the
+caller's current working directory; the four values under `[paths]` are
+resolved relative to the root.
 
 ## A3 pilot configuration
 
@@ -514,20 +530,385 @@ with TemporaryDirectory() as temporary:
     print("synthetic_fixture records round-tripped")
 ```
 
+## B1 synthetic video generation
+
+B1 implements deterministic SYN-01 constant-velocity and SYN-02
+constant-acceleration synthetic videos, pixel-only kinematic recovery,
+canonical pixel hashes, and A4 split-manifest adaptation. Generator version
+`B1-v2` adds deterministic split ownership of normalized member trajectories:
+no geometric source trajectory can be owned by two splits. It is CPU-only.
+There are no new dependencies, downloads, frames saved in the repository,
+temporary logs, or virtual environments. All B1 data are `synthetic_fixture`.
+
+### Coordinate, time, and renderer conventions
+
+- Every B1 trajectory has shape `(20, 1, 64, 64)`, dtype `float32`, and finite
+  grayscale values in `[0, 1]`. `SyntheticSample.frames` is a flat
+  `array('f')` in time, channel, row, column order. `shape`, `dtype`,
+  `frame_count`, `frame(index)`, `long_history`, `short_history`, and `target`
+  are provided.
+- Pixel centers use integer `(x, y)` coordinates: `x` is the column increasing
+  rightward and `y` is the row increasing downward. Each frame contains one
+  object. The object center is `(x, y)`; `y` is an integer and `x` may be
+  fractional. A fractional `x` linearly blends a symmetric mask at the two
+  adjacent integer `x` translations with weights summing to one. Total
+  brightness and the luminance centroid are preserved. There is no noise,
+  clipping, wrapping, reflection, bounce, or occlusion. Rendering rejects any
+  object extent that would touch or leave the frame.
+- Frame index `k` has physical time `t = k - 9` for `k = 0..19`. Frames `0..9`
+  are `t = -9..0` (the ten history frames); frames `10..19` are `t = 1..10`
+  (the ten future frames). The short history window is frames `8..9`
+  (`t = -1, 0`), the long history window is frames `0..9`, and the target is
+  frames `10..19`. These are slices of one generated 20-frame sequence; no
+  future frame is part of an input window. A4 uses `origin = 9`,
+  `frame_ids = [0..9]`, and `target_ids = [10..19]`, with zero-based frame
+  numbering.
+- `FPS = 1.0`: one frame per second. `x0` denotes `x(t=0)`, the last history
+  position. Positions are in pixels, velocities in pixels per frame, and
+  accelerations in pixels per frame squared. Coordinates, velocities,
+  accelerations, seeds, and generation parameters are metadata used only for
+  generation, verification, and audit. They are never encoded into pixel
+  frames.
+- `Appearance` is a symmetric mask with shape in `disk`, `square`, `diamond`,
+  `ring`, or `cross`, radius `1..7`, and intensity `0.25..1.0` in `1/64`
+  steps. General sampling excludes small-radius mask combinations that would be
+  pixel-identical, so distinct sampled appearances have distinct masks. Fixed
+  examples use disk radius 3 and intensity 1.0.
+
+### Mechanisms and fixed examples
+
+SYN-01 has one member per group and `x(t) = x0 + v*t` with integer `x0`,
+nonzero integer `v`, and constant `y`. Its fixed example uses `x0 = 24`,
+`v = 1`, `y = 32`, and the fixed appearance. The last two history positions
+are `23, 24`, and the ten future positions are `25..34`. General SYN-01 groups
+sample `x0`, a nonzero integer velocity in `(-2, -1, 1, 2)`, `y`, and
+appearance subject to boundary safety.
+
+SYN-02 has two equal-weight members per group with weights `(0.5, 0.5)`. The
+two trajectories are `x(t) = x0 + v0*t + a*t(t+1)/2` with `a = +0.25` and
+`a = -0.25`. Both members share `x0`, `y`, the final-step velocity
+`v0 = x(0) - x(-1)`, appearance, and group identity; only the acceleration sign
+differs. Its fixed example uses `x0 = 31`, `v0 = 1`, `y = 32`, and the fixed
+appearance. At `t = -1` and `t = 0` both members are at `30` and `31`; at
+`t = -2` they are at `29.25` and `28.75`; at `t = +1` they are at `32.25` and
+`31.75`. General SYN-02 groups sample `x0` and `v0` on a quarter-pixel grid,
+using only boundary-safe choices, and also vary `y` and appearance. The
+acceleration magnitude remains `0.25`.
+
+Fixed groups are reference fixtures. `generate_fixed_group(mechanism)` uses
+`split="dev"` by default and can be given another allowed split; fixed groups
+are not yielded by `iter_groups` and are not part of the split-ownership
+manifest. Every SYN-02 group, fixed or general, has pixel-identical two-frame
+suffixes, at least one differing frame among the first eight, and
+distinguishable ten-frame future sequences. General groups also satisfy all of
+these checks.
+
+### Pixel-only recovery and two-frame ambiguity
+
+`recover_constant_velocity(frames, appearance)` recovers `x(-1)` and `x(0)`
+from frames `8` and `9`, recovers the integer y center from the luminance y
+centroid of frame `9`, and renders the ten linear future frames. It returns the
+anchor positions, future positions, velocity, recovered y, y centroid, and
+rendered future frames.
+
+`recover_constant_acceleration(frames, appearance)` uses frames `7`, `8`, and
+`9`. It estimates `a = x(0) - 2*x(-1) + x(-2)` and `v = x(0) - x(-1)`, then uses
+`x(t) = x(0) + v*t + a*t*(t+1)/2` for `t = 1..10` and renders the future.
+Neither recovery function receives or reads generated positions, velocity, or
+acceleration metadata; it receives only pixels and the appearance used for
+rendering. The appearance is metadata, but it is not a kinematic answer.
+
+The two-frame observation is ambiguous between the two SYN-02 acceleration
+signs because the paired members have identical pixels at frames `8` and `9`.
+A two-frame linear extrapolation is identical for both members, while their
+true future sequences differ. The third history frame supplies `x(-2)` and
+therefore the acceleration and its sign.
+
+`CENTROID_TOLERANCE` is `1e-4`. The tests assert that the maximum absolute
+luminance-centroid error against intended x is at most this tolerance for the
+fixed examples and the small general sample. The current engineering fixtures
+measure a maximum of `0.0`, and recovered rendered futures match the target
+frames exactly. These are engineering validation results only.
+
+### Public API
+
+Actual imports:
+
+```python
+from temporal_review.rendering import (
+    Appearance,
+    centroid_x,
+    centroid_y,
+    render_frame,
+    render_sequence,
+)
+from temporal_review.synthetic import (
+    ASSIGNMENT_BUCKET_COUNT,
+    ASSIGNMENT_BUCKET_RANGES,
+    BASE_SEEDS,
+    CENTROID_TOLERANCE,
+    GENERATOR_VERSION,
+    MAX_ASSIGNMENT_ATTEMPTS,
+    MECHANISMS,
+    PREPROCESSING_VERSION,
+    SPLIT_SIZES,
+    SPLITS,
+    TRAINING_SEED,
+    KinematicRecovery,
+    PixelHashes,
+    SyntheticError,
+    SyntheticGroup,
+    SyntheticSample,
+    assignment_bucket_for_group_key,
+    build_full_split_rows,
+    build_split_rows,
+    canonical_group_trajectory_bytes,
+    derive_candidate_seed,
+    derive_group_seed,
+    full_scale_audit,
+    generate_fixed_group,
+    generate_group,
+    group_fingerprint,
+    group_trajectory_key,
+    iter_groups,
+    owner_split_for_group_key,
+    pixel_hashes,
+    recover_constant_acceleration,
+    recover_constant_velocity,
+    split_row_for_sample,
+    trajectory_intersections_from_rows,
+    trajectory_key_from_frames,
+    trajectory_key_from_parameters,
+    trajectory_key_from_positions,
+    validate_cross_split_trajectories,
+    validate_unique_content,
+    verify_split_row_pixels,
+)
+```
+
+Signatures:
+
+```text
+generate_group(mechanism, split, group_index) -> SyntheticGroup
+generate_fixed_group(mechanism, *, split="dev") -> SyntheticGroup
+iter_groups(mechanism, split, *, limit=None) -> Iterator[SyntheticGroup]
+derive_group_seed(mechanism, split, group_index) -> int
+derive_candidate_seed(mechanism, split, group_index, candidate_index) -> int
+trajectory_key_from_positions(positions, y) -> tuple
+trajectory_key_from_parameters(parameters) -> tuple
+trajectory_key_from_frames(frames) -> tuple
+group_trajectory_key(member_keys) -> tuple
+canonical_group_trajectory_bytes(group_key) -> bytes
+assignment_bucket_for_group_key(group_key) -> int
+owner_split_for_group_key(group_key) -> str
+trajectory_intersections_from_rows(rows) -> dict
+validate_cross_split_trajectories(rows) -> None
+full_scale_audit() -> dict
+pixel_hashes(frames) -> PixelHashes
+split_row_for_sample(sample) -> dict
+build_split_rows(mechanism, split, *, limit=None) -> list[dict]
+build_full_split_rows(*, mechanisms=("SYN-01", "SYN-02"),
+                      splits=("train", "dev", "pilot_check"),
+                      limit=None) -> list[dict]
+validate_unique_content(rows) -> None
+verify_split_row_pixels(sample, row) -> PixelHashes
+recover_constant_velocity(frames, appearance) -> KinematicRecovery
+recover_constant_acceleration(frames, appearance) -> KinematicRecovery
+group_fingerprint(group) -> dict
+render_frame(x, y, appearance) -> array
+render_sequence(positions, y, appearance) -> array
+```
+
+`SyntheticGroup` exposes `mechanism`, `split`, `group_index`, `group_id`,
+`pair_id`, `generator_seed`, `fixed_example`, `members`, `member_weights`, and
+`parameters`; `sample_count` is `1` for SYN-01 and `2` for SYN-02, and
+`trajectory_key` is the normalized sorted group trajectory key.
+`SyntheticSample` exposes the flat `frames`, `shape`, `dtype`, `frame(index)`,
+`long_history`, `short_history`, `target`, `history_positions`,
+`future_positions`, `positions`, `y`, `appearance`, `parameters`,
+`trajectory_key`, and `pixel_hashes()`. `generate_group` and `iter_groups` are
+the per-index and low-memory stable-order interfaces. `iter_groups` yields one
+group at a time, so the default API does not hold all pixels of a split in
+memory. `build_*` functions return only the small A4 row dictionaries and
+discard each group's pixel array before moving on.
+
+A small Python example, runnable from the repository root without writing
+files:
+
+```python
+from temporal_review.synthetic import (
+    build_split_rows,
+    generate_fixed_group,
+    generate_group,
+    iter_groups,
+    pixel_hashes,
+)
+
+fixed = generate_fixed_group("SYN-01")
+fixed_sample = fixed.members[0]
+print(fixed_sample.history_positions[-2:])
+print(fixed_sample.shape, fixed_sample.dtype, len(fixed_sample.frame(0)))
+print(pixel_hashes(fixed_sample.frames).source_sha256)
+
+group = generate_group("SYN-02", "dev", 0)
+print(group.sample_count, group.member_weights)
+print(group.members[0].short_history == group.members[1].short_history)
+
+groups = list(iter_groups("SYN-01", "dev", limit=2))
+rows = build_split_rows("SYN-02", "dev", limit=2)
+print(len(groups), [item.group_id for item in groups])
+print(len(rows), sorted({row["group_id"] for row in rows}))
+```
+
+### Seeds, sizes, limits, and reproducibility
+
+- Default group counts are `SPLIT_SIZES = {"train": 1024, "dev": 128,
+  "pilot_check": 256}` per mechanism. The base seeds are `BASE_SEEDS = {"train":
+  1101, "dev": 1102, "pilot_check": 1103}`. `TRAINING_SEED = 2024` is a
+  separate training seed and is not used by B1 generation.
+- The normal group seed is the first 8 bytes, interpreted big-endian, of
+  `SHA-256("B1-v2|group|{mechanism}|{split}|{base_seed}|{group_index}")`.
+  Each candidate ordinal `k` uses
+  `SHA-256("B1-v2|candidate|{mechanism}|{split}|{base_seed}|{group_index}|{k}")`.
+  Fixed groups use `"B1-v2|fixed|{mechanism}|{split}|{base_seed}"`. There is no
+  Python `hash()` dependence and no global random state; `random.Random` is
+  local to one candidate. The A4 `generator_seed` field is the group seed;
+  `parameters` carries `base_seed`, `group_seed`, `candidate_index`, and the
+  accepted `candidate_seed` that seeded the actual sampling.
+- The normalized member trajectory key is 20 quarter-pixel `(x, y)` integer
+  pairs in time order. It contains no split, group index, seed, appearance, ID,
+  or pixel hash. A SYN-01 group key is its single member key; a SYN-02 group
+  key sorts the two member keys. The first 8 bytes, interpreted big-endian, of
+  the SHA-256 of the canonical compact JSON group-key bytes are reduced modulo
+  `1,408` to select one fixed assignment bucket: train owns `0..1023`, dev
+  `1024..1151`, and pilot_check `1152..1407`. A candidate is accepted only by
+  the split owning its bucket. Candidate indices retry from
+  zero; `MAX_ASSIGNMENT_ATTEMPTS = 4096` and exceeding it raises an explicit
+  `SyntheticError("allocation", ...)`. No mutable global seen set is used.
+  Identical trajectories inside one split are allowed; the generated audit
+  target is zero cross-split member-trajectory intersections.
+- Group IDs are `syn01-{split}-g{index:06d}` or `syn02-...`; sample IDs append
+  `-s1` or `-s2`, and source IDs append `-src`. SYN-02 groups share a
+  `pair_id` of `<group_id>-pair`. The split is part of the seed and identifiers.
+  A4 validation guards `group_id`, `source_id`, and `source_sha256` against
+  cross-split leakage. Fixed IDs use `{mechanism-code}-{split}-fixed`. Fixed
+  reference groups are not part of the deterministic split-ownership manifest
+  and are not yielded by `iter_groups`.
+- `limit=None` means the default size. A non-negative integer `N` gives group
+  indices `0..min(N, size)-1`; limits never change an existing group's content.
+  Invalid limits are rejected. Tests use `limit=2`.
+- Generation is independent of call order, batching, and process. Tests
+  regenerate groups in reverse order, build split rows in `2 + 1` group batches,
+  and run the same group in separate Python processes with different
+  `PYTHONHASHSEED` values; their fingerprints and frames match.
+- The full default scale is supported: `2,816` groups (`1,408` SYN-01 and
+  `1,408` SYN-02) and `4,224` samples (`1,408` SYN-01 and `2,816` SYN-02).
+  Unit tests intentionally use small limits rather than generating the full
+  default pixel set. Full-sequence hash uniqueness is checked by
+  `validate_unique_content` inside `build_split_rows` and
+  `build_full_split_rows`; distinct IDs alone are not accepted as proof of
+  distinct content.
+
+### A4 split adaptation and canonical hashes
+
+The canonical bytes of a frame sequence are little-endian IEEE-754 `float32`
+values in time, channel, row, column order. `SyntheticSample.frames` is already
+the flat row-major single-channel layout. `pixel_hashes(frames)` computes:
+
+- `source_sha256` from all 20 frames;
+- `protected_tail_sha256` from frames `8..9`;
+- `target_sha256` from frames `10..19`.
+
+The tests independently recompute all three hashes with `struct.pack`; they do
+not substitute sample IDs, parameter text, or pseudo-hashes for pixels.
+
+`split_row_for_sample(sample)` creates one A4 split row per trajectory, never
+one per context window. It sets `dataset = "synthetic_fixture"`, the valid
+split, `origin = 9`, `frame_ids = [0..9]`, `target_ids = [10..19]`, the three
+pixel hashes, `fps = 1.0`, `preprocessing_version = "B1-v1-direct-float32"`,
+`generator_seed` (the group seed), `generator_version = "B1-v2"`,
+group/pair/sample/source identifiers, `subject_id = None`, and a nonempty JSON
+`parameters` object. The short window is a slice of the same 20-frame sequence;
+it is never resynthesized. SYN-01 `pair_id` is null; SYN-02 members share
+pair/group identity and have distinct sample and source IDs.
+
+The manifest `parameters` object includes `base_seed`, `group_seed`,
+`candidate_index`, `candidate_seed`, `trajectory_quarter_units` (20 integer
+`[x, y]` quarter-pixel pairs in time order), `trajectory_units =
+"quarter_pixel"`, and the mechanism, kinematics, appearance, and time
+convention. `trajectory_key_from_parameters` reconstructs the key from the
+kinematic fields and verifies that the explicit trajectory field agrees;
+`trajectory_key_from_frames` recomputes it independently from actual pixel
+luminance centroids. The trajectory key contains no split, group index, seed,
+appearance, ID, or pixel hash. No A4 schema field was changed; these are
+additional `parameters` entries.
+
+`validate_unique_content(rows)` rejects duplicate complete-sequence hashes even
+when IDs differ. `verify_split_row_pixels(sample, row)` recomputes the three
+pixel hashes and rejects a changed frame or hash. A4's
+`validate_split_manifest`, `write_split_manifest`, and `read_split_manifest` are
+reused. Writes are explicit and refuse to overwrite; generation itself writes
+nothing. A4's cross-split checks guard `group_id`, `source_id`, and
+`source_sha256`; B1 additionally validates per-member geometric trajectories
+with `validate_cross_split_trajectories`, which `build_full_split_rows` invokes
+on every complete build. It rejects a trajectory present in different splits,
+allows the same velocity on different paths, and does not require geometric
+uniqueness inside one split. `trajectory_intersections_from_rows` returns the
+six `train/dev`, `train/pilot_check`, and `dev/pilot_check` counts for both
+mechanisms.
+
+The independent full-scale audit is available as `full_scale_audit()` and the
+`--full-audit` command. It first builds the complete default A4 rows, then
+regenerates every group and recomputes each member trajectory solely from
+actual rendered `(x, y)` luminance centroids, not from the generator's own
+stored key. It reports `2,816` groups, `4,224` samples, `4,224` unique
+complete-sequence hashes, and the six cross-split member-trajectory
+intersection counts. The current engineering run reports zero for all six
+counts; the command writes no files. The ordinary unit tests remain small-scale.
+
+The small A4 sample combines both mechanisms, all three splits, and two groups
+per mechanism/split: `12` groups and `18` samples (`6` SYN-01 and `12` SYN-02).
+It writes one `split.jsonl` in a temporary root, reads it back, compares all
+rows, and confirms that a second write is refused. The `--roundtrip` command
+performs this demonstration with an automatically removed temporary root. The
+sample never stores a frame sequence as a file.
+
 ## Tests
 
-`python -B -m unittest discover -s tests -v` runs the retained A3 tests and the
-A4 record tests. The suite uses standard-library temporary directories, checks
-CLI exit codes and stdout through subprocesses, exercises Unicode and
-space-containing paths, covers the complete main comparison (three samples,
-70 rows each, 60 clean and 150 shuffle rows), merges and shuffles two-plus-one
-batch metric sets for both the 210-row main table and the 270-row optional
-table, and tests dropped-final-batch rejection, out-of-order metric input,
-run-list-derived comparison groups (including A/B models, single-window,
-duplicate-window, unreferenced-run, and missing-group negatives), mixed
-`record_type` rejection, and per-treatment `pixels_changed` consistency. It
-verifies that no real `configs/pilot.toml` is modified.
+`python -B -m unittest discover -s tests -v` runs the retained A3/A4 tests
+(72 tests) and the 25 B1 tests (97 total). The suite uses standard-library
+temporary directories, checks CLI exit codes and stdout through subprocesses,
+exercises Unicode and space-containing paths, covers the complete A4 main
+comparison (three samples, 70 rows each, 60 clean and 150 shuffle rows), merges
+and shuffles two-plus-one batch metric sets for both the 210-row main table and
+the 270-row optional table, and tests dropped-final-batch rejection,
+out-of-order metric input, run-list-derived comparison groups (including A/B
+models, single-window, duplicate-window, unreferenced-run, and missing-group
+negatives), mixed `record_type` rejection, and per-treatment `pixels_changed`
+consistency. It verifies that no real `configs/pilot.toml` is modified.
+
+The B1 tests cover the fixed SYN-01 and SYN-02 examples, multiple non-fixed
+groups in every split, group/sample counts and pairing, boundary safety,
+total-brightness invariance, luminance-centroid recovery, two-frame ambiguity,
+three-frame acceleration recovery, independent canonical hashes, mutation and
+cross-split rejection, trajectory keys from positions/parameters/pixels,
+quarter-pixel conversion, bucket ownership, candidate retry metadata, a
+different-appearance/different-ID/different-hash same-trajectory negative,
+same-speed different-path acceptance, allowed same-split trajectory duplication,
+bounded retry failure, the previously reported SYN-01 train/pilot_check pair
+now having distinct 2D keys, trajectory checker integration in the full builder,
+and limit/order/batch/process reproducibility plus the temporary-root A4
+roundtrip.
+Most tests use two groups per mechanism/split (12 groups and 18 samples) rather
+than the full default pixel scale, and they verify that the retained A3/A4 tests
+still pass. The heavy full default audit is a separate explicit command, not a
+unit test.
 
 Out of scope for A4: model implementation, perturbation generation, metric or
 statistical computation, GPU configuration, the formal test set, GitHub
 uploads, and later stages.
+
+Out of scope for B1: B2 occlusion, B5 complete lower-bound checks, models,
+statistical evaluation, paper figures, training, GPU work, real data, formal
+test access, network downloads, and later B stages. Fixed examples and these
+tests are engineering validation, not model results.
