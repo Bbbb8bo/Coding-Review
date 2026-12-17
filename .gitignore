@@ -1,0 +1,53 @@
+# Local virtual environments
+.venv/
+venv/
+env/
+.conda/
+
+# Python caches and test/build output
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Local secrets and credentials
+.env
+.env.*
+.secrets/
+*.pem
+*.key
+credentials.json
+
+# Large local artifacts and training outputs
+/data/
+/runs/
+/figures/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.h5
+*.hdf5
+*.npy
+*.npz
+*.parquet
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.tar
+*.tar.gz
+*.zip
+
+# Editor and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

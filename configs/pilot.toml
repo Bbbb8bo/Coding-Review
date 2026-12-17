@@ -1,0 +1,13 @@
+schema_version = 1
+phase = "pilot"
+contexts = [2, 10]
+horizon = 10
+protected_tail = 2
+shuffle_repeats = 5
+train_seed = 2024
+splits = ["train", "dev", "pilot_check"]
+[paths]
+raw = "data/raw"
+derived = "data/derived"
+runs = "runs/pilot"
+figures = "figures"
