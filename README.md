@@ -1,25 +1,31 @@
 # Coding-Review
 
 A3 bootstrap checks, A4 synthetic-fixture record interfaces, B1 deterministic
-synthetic-video generation, B2 occlusion-pair generation, and B5 E1 analytic
-calibration for a temporal video-prediction study. A3 provides a portable pilot
-configuration, a read-only artifact-location check, and standard-library unit
-tests. A4 adds validated split manifests, run manifests, long-form metric
-tables, batch checks, and evaluation pairing for synthetic-fixture pilot
-records. B1 adds SYN-01 constant-velocity and SYN-02 constant-acceleration
-grayscale videos, pixel-only kinematic recovery, canonical pixel hashes, and
-A4 split-manifest adaptation. B2 adds SYN-03 equal-weight horizontal pairs
-entering one static occlusion band, observed-pixel hashing, and an explicit
-fixed-pair SVG export. B5 adds fixed-example/dev analytic controls, the
-equal-weight pair lower-bound identity, failure controls, and a labeled
-self-contained calibration SVG.
+synthetic-video generation, B2 occlusion-pair generation, B5 E1 analytic
+calibration, and B3 Moving MNIST public-data access, verification, and sealing
+for a temporal video-prediction study. A3 provides a portable pilot configuration, a read-only
+artifact-location check, and standard-library unit tests. A4 adds validated
+split manifests, run manifests, long-form metric tables, batch checks, and
+evaluation pairing for synthetic-fixture pilot records. B1 adds SYN-01
+constant-velocity and SYN-02 constant-acceleration grayscale videos,
+pixel-only kinematic recovery, canonical pixel hashes, and A4 split-manifest
+adaptation. B2 adds SYN-03 equal-weight horizontal pairs entering one static
+occlusion band, observed-pixel hashing, and an explicit fixed-pair SVG export.
+B5 adds fixed-example/dev analytic controls, the equal-weight pair lower-bound
+identity, failure controls, and a labeled self-contained calibration SVG. B3
+adds explicit public-data acquisition/sealing, isolated MNIST-train source
+pools, a documented local two-digit protocol, A4 sample manifests, and v2
+verification/byte-accounting without training a model.
 
-All A3/A4/B1/B2/B5 data are `synthetic_fixture`. A4 does not implement models,
-perturbation generation, metric computation, statistical analysis, or formal
-test access. B5 does not train a model; its known-appearance analytic repaint is
-a deterministic calibration control, not a learned predictor. No example,
-fixture, or engineering test is a model result. This repository does not claim
-that GPU training or a paper has been reproduced.
+A3/A4/B1/B2/B5 data are `synthetic_fixture`; B3 raw inputs are public MNIST
+training files plus the sealed author Moving MNIST test file, which is never
+decoded or used for train/dev before E4 freeze, and B3 generated rows use
+`moving_mnist_local_protocol`. A4 does not implement models, perturbation
+generation, metric computation, statistical analysis, or formal test access.
+B5 does not train a model; its known-appearance analytic repaint is a
+deterministic calibration control, not a learned predictor. No example, fixture,
+or engineering test is a model result. This repository does not claim that GPU
+training or a paper has been reproduced.
 
 ## Requirements
 
@@ -64,12 +70,23 @@ python -B -m temporal_review.occlusion --full-audit
 python -B -m temporal_review.plot_occlusion --output ../B2-v1-preview.svg
 python -B -m temporal_review.calibration --dev-limit 2 --output <new-evidence-directory>
 python -B -m temporal_review.calibration --all-dev --output <new-evidence-directory>
+python -B -m temporal_review.moving_mnist fetch --raw-root <raw-root>
+python -B -m temporal_review.moving_mnist fetch --raw-root <raw-root> --include-author-test
+python -B -m temporal_review.moving_mnist check-raw --raw-root <raw-root>
+python -B -m temporal_review.moving_mnist generate --raw-root <raw-root> --output <new-evidence-directory> --config configs/pilot.toml
+python -B -m temporal_review.moving_mnist verify --raw-root <raw-root> --output <new-evidence-directory> --config configs/pilot.toml
 ```
 
-The last seven commands are the B1/B2/B5 commands. The B5 calibration command
-runs fixed examples plus a small dev prefix by default and includes the explicit
-`--all-dev` option for all 128 dev groups per mechanism. Its output directory
-must be new; existing paths are refused. The B1 sample command prints
+The B1/B2/B5 commands are explicit engineering/calibration commands. The B5
+calibration command runs fixed examples plus a small dev prefix by default and
+includes the explicit `--all-dev` option for all 128 dev groups per mechanism.
+Its output directory must be new; existing paths are refused. The B3 `fetch`
+command (including `--include-author-test`) is the only B3 command allowed to
+use the network; it performs explicit public downloads. `check-raw` validates
+existing MNIST IDX files offline,
+`generate` uses only those files and writes a new dedicated evidence directory,
+and `verify` reads the A4 manifest/sequences and rebuilds samples from source
+pixels without writing. The B1 sample command prints
 fixed and generated group/sample summaries without saving frames or manifests.
 The B1 `--roundtrip` form combines both mechanisms and all three splits, writes
 one `split.jsonl` into an automatically removed temporary root, reads it back,
@@ -1176,11 +1193,182 @@ an engineering calibration, not a training result or a new benchmark score.
 uses the frozen B1-v2/B2-v1 generators and does not modify their sampling,
 pixels, splits, versions, or plotting.
 
+## B3 Moving MNIST public access, verification, and sealing
+
+B3 adds public Moving MNIST access, MNIST-train source-pool isolation, a custom
+two-digit protocol, A4 manifests, and engineering tests. B3 v3 hardens the
+first-seal resume/verification path; B3 v2 verification and the v1 seed,
+source-pool, trajectory, sampling-parameter, and real-sample definitions are
+preserved. It does not add KTH, model code, training, GPU work, formal-test
+evaluation, or a model result.
+
+### Data sources and sealed author test file
+
+The author's Moving MNIST page is
+`https://www.cs.toronto.edu/~nitish/unsupervised_video/` and the standard test
+file is
+`https://www.cs.toronto.edu/~nitish/unsupervised_video/mnist_test_seq.npy`
+(20 x 10,000 x 64 x 64; the author page lists about 782 MB, while the B3-v1
+recorded expected length is 819,200,096 bytes). That length is treated as
+pending full-transfer verification. `fetch --include-author-test` is the only
+path that streams this file. It verifies complete transfer length and SHA-256
+and records source/bytes as a seal without claiming an external digest
+authority. The B3 code never decodes, reads the NPY header, browses, slices,
+evaluates, or uses the author test file for train/dev, and
+`read_author_test_sequences` deliberately raises a sealed-access error before
+E4 freeze. The train/dev path never consults the file: its absence, an
+incomplete file, or an undecodable fake at that path does not change any
+generated sample.
+
+`fetch` refuses missing, empty, truncated, 1-byte, length-mismatched, or
+sealed-digest-conflicting author files. A partial HTTP response is never
+committed as complete. Downloaded bytes are length/hash-validated before the
+final file is committed; a failed transfer leaves its locatable partial/error
+state. A sealed baseline that later changes is a conflict and is not overwritten
+with a new hash. Non-conflicting refreshes measure the current bytes, update the
+manifest, and preserve prior snapshots in `history`.
+
+B3 v3 distinguishes a first seal with no trusted digest from reuse with a known
+digest. On a first author download with no trusted MD5/SHA-256, an old `.part`
+is never reused and an equal-length local file is not promoted or declared
+source-verified. The download starts from zero in an independent temporary
+file, requires a complete HTTP 200 response with a trusted `Content-Length`,
+requires the received byte count to match both that length and the expected
+length, validates, and only then installs. Failure preserves the old `.part`
+and the unsealed state; the old prefix can never enter the new object. A
+complete local equal-length file without a verified transfer is reported as
+`complete_unverified`, not sealed. A first successful verified complete
+transfer records a locally computed SHA-256 as `locally_computed_first_digest`
+with `seal_method = verified_complete_transfer` and
+`sha256_externally_verified = false`; this is local transfer/byte verification,
+not publisher digest authentication.
+
+When a trusted MD5/SHA-256 is already available (for example, from a sealed
+baseline), existing `download_url` resume capability is retained. A 206
+response is accepted only for the matching offset/total and its actual received
+byte count must equal `Content-Length` when present and `end - start + 1` in all
+cases, including when `Content-Length` is absent. Wrong starts/totals, body
+length mismatches, digest mismatches, or failed retries never promote a bad
+file on that attempt or a later one; failure keeps the prior partial and final
+state. Synthetic offline fixtures cover the no-digest first-seal cases, full
+HTTP 200 completion, trusted-digest resume, failed/retry behavior, and sealed
+equal-length replacement.
+
+MNIST train images and labels are the only source material for the local
+protocol. They are acquired explicitly from the public mirror in the Torchvision
+MNIST source,
+`https://ossci-datasets.s3.amazonaws.com/mnist/`, using
+`train-images-idx3-ubyte.gz` and `train-labels-idx1-ubyte.gz`; MNIST test images
+are not used. The expected compressed MD5s are
+`f68b3c2dcbeaaa9fbdd348bbdeb94873` and
+`d53e105ee54ea40749a09fcbcd1e9432`.
+IDX validation checks the magic number, 60,000 count, 28 x 28 dimensions, exact
+payload length, label range, gzip integrity, and no trailing bytes. Existing
+files are hashed and reused; a mismatch is rejected rather than overwritten.
+Licenses were not retrieved from the source/license pages and are reported as
+unverified. No dataset is committed to the code tree or uploaded.
+
+### Source pools, digits, and trajectory isolation
+
+Raw check digits are assigned to train or dev by a stable digest of their actual
+784-byte pixel payload:
+`SHA-256(B3-v1-source-pool|source-pool|pixel_digest)[0] % 5 == 0` means dev,
+otherwise train. The same pixel image at multiple MNIST indices is grouped under
+one pixel digest, so all its indices stay in the same split; the canonical index
+and all source indices are recorded. A per-split, per-digit pool is then built.
+The MNIST training file has 60,000 rows; duplicate payloads are grouped. The
+unit fixtures deliberately include a duplicate image at two indices so this
+path is exercised.
+
+After source pools are fixed, each requested sample gets a stable seed from
+`B3-v1|sample|split|index` and deterministic candidates from
+`B3-v1|candidate|split|index|candidate`. Digit-combination ownership uses the
+sorted two-digit key and a stable SHA-256 bucket. Rounded trajectory ownership
+uses the sorted pair of the two 20-frame rounded anchor sequences and a stable
+SHA-256 bucket. A candidate is accepted only when the split owns the source
+pools, the digit combination, and the trajectory key. Thus source, combination,
+and trajectory sets do not cross train/dev, including under order changes,
+batches, prefixes, or limits. No random split is made after videos exist.
+
+### B3 v2 verification
+
+`verify` uses the outer row `split` and the strict integer
+`parameters.sample_index` as its entry, never row position. For each outer
+split it reads the sequence file, requires each index to be unique and complete
+from `0` to `N-1`, and calls the frozen `generate_sample` for that outer split
+and index. The regenerated `split_row_for_sample`-derived row is compared exactly
+with the recorded row, including types and all nested fields: seeds/candidates,
+generator/preprocessing versions, source indices/digests/labels, source-pool and
+source-image ownership, digit labels/combo key, trajectory start/velocity,
+rounded path, trajectory key/owner, frame/target IDs, and hashes. The retained
+direct-rebuild path then checks every recorded frame and the full/source/last-two/
+target hashes. Isolation statistics are computed from verified/generated samples,
+not from mutable row fields. Row reordering is legal; outer-split swaps,
+ownership changes, seed/version changes, trajectory edits, and other field
+changes are rejected with the sample and field identified. An exception never
+silently rewrites the input.
+
+### Local custom protocol
+
+The protocol is explicitly local and is not the author's original training
+distribution. Two source digits, each a 28 x 28 MNIST training image, move on a
+64 x 64 zero-background canvas for 20 frames at times `t = -9 ... +10`;
+`origin = 9` and the predicted interval is the last ten frames. Start positions
+at `t = 0` and per-frame velocities are represented in quarter-pixel units.
+Continuous positions use `x(t) = x0 + vx * t` and `y(t) = y0 + vy * t`; the
+rounded anchor is `floor(quarter_units / 4 + 0.5)` (half upward). Both rounded
+28 x 28 anchors must lie in `[0, 36]` for all 20 frames; invalid candidates are
+retried rather than clipped or bounced, and the two trajectories must differ.
+Each source is normalized by `uint8 / 255.0`, the digits are composited by
+pixelwise maximum (so overlap is allowed), and the result is little-endian
+float32 `[20,1,64,64]`. Each sample records its two source-image IDs/digest
+SHA-256 values, labels, trajectory start/velocity/rounded positions, sample and
+candidate seeds, generator version, preprocessing version, source-file hashes,
+and the protocol parameters.
+
+Each video yields one A4 row per prediction origin with `dataset =
+moving_mnist_local_protocol`, `origin = 9`, `frame_ids = [0..9]`,
+`target_ids = [10..19]`, `fps = 1.0`, source/protected-tail/target pixel hashes,
+and the full parameter record. `frame_ids 0..9` is the long input, `8..9` is the
+short input, and both predict the same `10..19` target. The default B3 evidence
+command generates 8 train and 8 dev videos, with source-example PNGs and one A4
+row each. The generated sequence files are float32 `.npy` arrays with shape
+`[N,20,1,64,64]`.
+
+### B3 evidence and commands
+
+A generated evidence directory contains the A4 manifest at
+`data/derived/split.jsonl`, the train/dev sequence files, source-example PNGs
+and CSV, raw and source-pool manifests, and isolation/generation reports. The
+raw manifest records each source file's role, source page, actual URL, bytes,
+locally computed SHA-256, acquisition time, expected length/status, unverified
+license, and the author file's seal/non-seal state. The author test file is
+never decoded; its entry is separately marked as `author_test_only`. Raw files
+may be supplied through an explicit `--raw-root`; the code tree contains no
+dataset.
+
+```text
+python -B -m temporal_review.moving_mnist fetch --raw-root <raw-root>
+python -B -m temporal_review.moving_mnist fetch --raw-root <raw-root> --include-author-test
+python -B -m temporal_review.moving_mnist check-raw --raw-root <raw-root>
+python -B -m temporal_review.moving_mnist generate --raw-root <raw-root> --output <new-evidence-directory> --config configs/pilot.toml
+python -B -m temporal_review.moving_mnist verify --raw-root <raw-root> --output <new-evidence-directory> --config configs/pilot.toml
+```
+
+`fetch` is the only command that may use the network and is an explicit public
+download; `check-raw` is offline validation; `generate` uses only existing raw
+files and writes only a new evidence directory; `verify` writes nothing. The
+code's B3 entry points are in `temporal_review/moving_mnist.py` and
+`temporal_review/mnist_io.py`; tests are in `tests/test_moving_mnist.py`.
+The IDX, `.npy` float32, and author axis-order fixture helpers are
+standard-library only. The author test file's `.npy` is never read by the
+float32 sequence reader.
+
 ## Tests
 
 `python -B -m unittest discover -s tests -v` runs the retained A3/A4 tests
-(72 tests), the retained B1-v2 tests (25 tests), the B2 tests (28 tests), and
-the B5 tests (19 tests), for `144` total tests. The suite uses standard-library
+(72 tests), the retained B1-v2 tests (25 tests), the B2 tests (28 tests), the
+B5 tests (19 tests), and the B3 tests (29 tests), for `173` total tests. The suite uses standard-library
 temporary directories,
 checks CLI exit codes and stdout through subprocesses, exercises Unicode and
 space-containing paths, covers the complete A4 main comparison (three samples,
@@ -1246,9 +1434,39 @@ and the self-contained labeled SVG with its fixed value column and post-hoc
 note. The full 128-group dev calibration is exercised by the explicit command,
 not by the unit suite.
 
+The B3 tests (29 tests) use small synthetic IDX fixtures, small configurable
+author-length fixtures, mocked public downloads, and temporary directories,
+never a real download. They cover IDX magic/count/dimension/payload and label
+failures, an image duplicated at two source indices, disjoint train/dev source
+pools, stable source and sample seeds, order/batch/prefix repetition,
+source/combo/trajectory cross-split rejection, out-of-bounds trajectories,
+target/frame misalignment, sequence target tampering and out-of-range pixels,
+sealed-author access refusal, a fake undecodable author file that train/dev
+ignore, the artificial `[20,N,64,64]` axis fixture, and `download_url`
+reuse/no-overwrite behavior. v2 adds exact-row verification with outer-split
+swaps, the nine v1-accepted field/ownership mutations, unique/complete/strict
+index checks, legal row reordering, additional source/combo/seed/trajectory
+mutations, false 1-byte v1 seals, empty/truncated/length states, equal-length
+rewrites, sealed-baseline conflicts, manifest history, invalid/valid resume,
+partial HTTP responses, changed-manifest fetch behavior, and SHA-origin
+accounting. v3 adds the three first-seal cases (old-prefix 206, full unknown
+part without remote, 206 body/span mismatch), failure-then-200 retry, complete
+200 installation and sealing, trusted-digest resume, trusted 206 body-length
+enforcement without `Content-Length`, unknown equal-length final rejection, and
+local-transfer-versus-publisher verification fields. They write and read the A4
+manifest, check source/protected-tail/target hashes and suffix alignment, rebuild
+every sample directly from recorded sources/trajectories, check source-example
+counts, and verify that a second write to the same evidence directory is refused.
+Default generation/verification tests are offline; the fetch tests mock the
+public network calls.
+
 Out of scope for A4: model implementation, perturbation generation, metric or
 statistical computation, GPU configuration, the formal test set, GitHub
 uploads, and later stages.
+
+Out of scope for B3: training, GPU work, KTH, model implementation, formal test
+evaluation, author-file decoding before E4, third-party substitutes for the
+author test file, dataset uploads, and later stages.
 
 Out of scope for B5: training, GPU work, real/formal data, model implementation,
 statistical evaluation, paper figures, network downloads, and later B stages
