@@ -32,6 +32,20 @@ evaluation grid, optimizer parameter identity and numeric finiteness are
 checked, and new runs seed Python random plus Torch. C2 is an engineering
 trainer check only; it does not implement C3 perturbation or C4 pilot training,
 use a GPU, use real data, build a pilot_check manifest, or perform formal-test
+evaluation. C3 adds deterministic early-history perturbations (five distinct
+non-identity shuffles, reverse, and fill), float64 per-step MSE/MAE scoring,
+A4-compatible synthetic-fixture main and extended tables, group-equal S/G/D
+summaries, and the protocol paired group bootstrap. C3 is CPU engineering
+evidence only: it does not load C2 weights, train a model, set thresholds,
+make significance or G1 decisions, build a pilot_check manifest, or implement
+C4. C3-v2 is a targeted validation and proof-path repair of C3-v1: it
+independently recomputes split source, protected-tail and target digests from
+original pixels, ties metric rows to actual target content and the full
+five-repeat perturbation plan, makes split mechanism/group membership
+authoritative, and runs a separate full A4 positive control for a static
+sample. C3-v2 preserves the v1 samples, scoring formulas, seeds, permutation
+rule and bootstrap rule; it does not add thresholds, significance, G1
+decisions, training, GPU work, C2 weights, C4, pilot_check or formal-test
 evaluation.
 
 C1 uses only fixed and dev B1 synthetic fixtures. Its two-frame methods receive
@@ -58,8 +72,12 @@ B5 does not train a model; its known-appearance analytic repaint is a
 deterministic calibration control, not a learned predictor. No A3/A4/B1/B2/B3/
 B4/B5/B6/C1 example, fixture, or engineering test is a model result. C2 records
 a short-budget synthetic ConvLSTM fit as trainer engineering evidence, not a
-pilot, formal-test, or paper result. This repository does not claim that GPU
-training or a paper has been reproduced.
+pilot, formal-test, or paper result. C3 uses only B1 fixed/dev synthetic
+fixture samples and deterministic test predictors; its main and extended A4
+fixtures, perturbation records, summaries, and bootstrap checks are
+`synthetic_fixture` engineering evidence, not a trained-model result, an A4
+formal run, a pilot_check evaluation, or a paper result. This repository does
+not claim that GPU training or a paper has been reproduced.
 
 ## Requirements
 
@@ -92,6 +110,13 @@ training or a paper has been reproduced.
   `temporal_review.trainer` is safe without torch; constructing or training
   raises an explicit dependency error. The C2 tests skip torch cases when
   torch is unavailable.
+- C3 perturbation, scoring, A4 fixture construction and bootstrap code uses
+  NumPy and the standard library and does not import Torch. The checked C3
+  run used the existing runtime interpreter 3.12.14 and already-present
+  `numpy==2.3.5`; no package install or system-environment change was made.
+  The C3 tests and validation are synthetic-fixture CPU engineering evidence
+  and do not require the C2 torch environment. The C3-v2 checked path was
+  retested with the same runtime and NumPy only; no package was installed.
 - Real KTH AVI decoding and explicit KTH HTTPS fetching use the optional
   isolated dependencies in `requirements-kth.txt`:
   `imageio-ffmpeg==0.8.2` (bundled FFmpeg `9.0.2-essentials_build`) and
@@ -2290,3 +2315,318 @@ B1/B2/A4/C1 or generators, A4 run_id/formal-metric/peak-GPU-memory records,
 and any claim that a short single-batch fit is a pilot or paper result. C2's
 checked run is an explicit 80-update, effective-batch-2 engineering smoke, not
 a default 1500-update run.
+
+## C3 v1 CPU temporal perturbations, scoring and paired summaries
+
+C3 v1 starts from the recorded C2-v2 baseline and is deliberately separate from
+A4 run ids, training, C4 pilots, and formal evaluation. It adds:
+
+- `temporal_review/perturbations.py` — deterministic early-history perturbation
+  generation, seed derivation, permutation/reverse/fill application, and
+  changed-pixel counting.
+- `temporal_review/evaluation.py` — float64 full-image step MSE/MAE, A4-compatible
+  metric rows, per-sample/group/stratum summaries, and paired group bootstrap.
+- `tests/test_evaluation.py` — C3 test suite.
+- `tools/c3_validate.py` — A4 synthetic-fixture engineering validation and
+  evidence writer.
+
+The C3 modules do not import Torch and never load C2 weights. They accept only
+finite float32 histories in [0,1] with shape `[B,10,1,64,64]`; predictions and
+targets are checked for shape, finiteness and range before scoring. Prediction
+is supplied by independent short and long test interfaces. The checked
+engineering fixture uses the last-frame-copy interface for the T=2 window and an
+explicit prefix-order probe for the T=10 window. Only the long history is
+perturbed. The last-frame-copy long interface is a negative control; it is
+identical under the perturbations. The prefix-order probe changes whenever the
+ordered early history changes. These are deterministic engineering probes, not
+trained models or claims about motion.
+
+### Perturbation contract
+
+- Only history indices 0..7 are shuffled. Frames 8..9 and targets 10..19 are
+  preserved. The original array is never mutated.
+- Each sample gets five distinct, non-identity permutations of indices 0..7 for
+  repeats 1..5. Pixels are never used to reject a permutation, including an
+  all-static history with zero changed pixels.
+- Seeds use SHA-256 over a canonical JSON object containing the rule name, base
+  seed (2024), dataset, split, mechanism, group_id, sample_id, origin and
+  repeat. They do not use Python's process-randomized `hash`. Redrawing uses a
+  per-repeat `random.Random(seed)`; identity and permutations already used by
+  the same sample's earlier repeats are rejected. The number of attempts is
+  recorded.
+- The five-repeat shuffle, one reverse (frames 0..7 reversed), and one fill
+  (frames 0..7 replaced by original frame index 8) are separate treatments.
+  Each treatment records its actual changed-pixel count. The all-static fixture
+  retains five distinct non-identity shuffle permutations and counts all rows
+  with zero changed pixels.
+
+### A4 synthetic-fixture fixture tables
+
+The C3 validation uses four B1 dev samples: the fixed SYN-01 sample, both fixed
+SYN-02 pair members, and the first SYN-01 dev group. The two window run ids are
+distinct (`c3-fixture-short-dev` for T=2 and `c3-fixture-long-dev` for T=10).
+Both run manifests are `record_type="synthetic_fixture"`, `updates=0`, and
+`training=false`; they are schema-valid engineering fixtures, not training or
+formal runs. Their `git_sha` records the task's declared baseline commit
+`3026193149fc0bf9e7573a8642a16241f8da8fbd`; no Git command was run. The fixture
+model name is `c3_prefix_order_probe_fixture`.
+
+For each sample the main table has 70 A4 rows: ten short-window clean rows, ten
+long-window clean rows, and five long-window shuffle repeats × ten horizons.
+The extended table adds ten reverse rows and ten fill rows, for 90 rows per
+sample. The checked fixture therefore writes 280 main rows and 360 extended
+rows. Both tables are written, read back, and validated through the A4
+`write_split_manifest`, `write_run_manifest`, `write_metrics`,
+`read_*`, and `validate_evaluation` interfaces. Main uses
+`include_optional=False`; extended uses `include_optional=True`. The A4 expected
+split is the fixture's complete `dev` sample table supplied independently of the
+metric rows. The run ids are paired across windows without requiring the same
+run id. Config SHA-256, split-file SHA-256, distinct run ids, run/metric
+binding, exact expected sample coverage, target ids, protected-tail and target
+hashes, permutation structure, seed, and per-treatment pixel counts are checked
+by A4 and C3. The two run ids are bound by A4's comparison group; a missing
+sample, row, repeat, horizon, run manifest, or malformed permutation causes the
+summary to stop rather than intersecting incomplete data automatically.
+
+The A4 fixture roots are under `a4_fixture_main` and `a4_fixture_extended` in
+the separate evidence directory; `c3_main_metrics.csv` and
+`c3_extended_metrics.csv` are copies of their metric tables. All A4 metric rows
+also carry `record_type="synthetic_fixture"`. The generated A4 manifests carry
+`fixture_only=true` and explain that `dev_metric` is the mean clean full-image
+MSE of the fixture window, not a training-selection metric. `peak_memory_bytes`
+is a measured `tracemalloc` peak during fixture construction; no GPU memory is
+claimed.
+
+### Scoring and summaries
+
+- Predictions and targets are float32; differences and full-image reductions are
+  converted to float64 before arithmetic. MSE and MAE are per sample and per
+  prediction step, averaged over all pixels and channels, with no silent
+  broadcasting.
+- For each sample, E2 is the mean of the ten T=2 clean step MSEs; E10 is the mean
+  of the ten T=10 clean step MSEs; Ep first averages each shuffle repeat over ten
+  prediction steps, then averages the five repeat means equally. S = Ep - E10,
+  G = E2 - E10, and D = S - G = Ep - E2.
+- Reverse and fill are reported separately and never enter Ep.
+- Members are first averaged equally inside their group_id; complete groups are
+  then averaged equally. The hand fixture with group sizes 2 and 1 verifies that
+  a two-member group and a one-member group each receive half the stratum
+  weight, not member-count weighting. A second hand fixture, including negative
+  and zero effects, verifies the paired bootstrap.
+- The hand E2=0.012, E10=0.010, Ep=0.019 check gives S=0.009, G=0.002, D=0.007.
+- The protocol bootstrap sorts complete group_ids, draws with replacement for
+  2000 resamples with seed 731 using Python `random.Random`, and applies the
+  same group indices to S, G, and D. D is resampled from paired per-group
+  differences. The reported 2.5% and 97.5% quantiles use
+  `numpy.quantile(..., method="linear")`; generator, seed, quantile rule, group
+  effects, resample indices, and draws are recorded for the fixture. A separate
+  pure-Python recomputation verifies indices, draws, and intervals.
+- No thresholds, significance tests, or G1 decisions are implemented.
+
+The checked fixture has 4 samples, 3 groups, and 2 mechanisms. Its group-equal
+results are:
+
+| mechanism | group | members | E2 | E10 | Ep | S | G | D |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SYN-01 | syn01-dev-fixed | 1 | 0.011181640625 | 0.011042842054 | 0.010610547453 | -0.000432294601 | 0.000138798571 | -0.000571093172 |
+| SYN-01 | syn01-dev-g000000 | 1 | 0.004699873924 | 0.004649460657 | 0.004460872491 | -0.000188588166 | 0.000050413267 | -0.000239001433 |
+| SYN-02 | syn02-dev-fixed | 2 | 0.007696533203 | 0.009424329691 | 0.009225569332 | -0.000198760359 | -0.001727796488 | 0.001529036129 |
+
+These numbers are deterministic fixture outcomes with a last-frame-copy short
+interface and a prefix-order long probe. They are not C2 weight evaluations,
+formal results, or motion-learning conclusions. The fixture's SYN-01 bootstrap
+has two groups and SYN-02 one; the separate hand bootstrap fixture is the
+resampling check with six groups. No claim is made that a single-fixture
+interval is a significance test.
+
+### Commands and checked results
+
+From `C3-v1`:
+
+```powershell
+python -B -m unittest tests.test_evaluation -v
+python -B tools/c3_validate.py --output <new-evidence-directory>
+```
+
+Checked results with the existing Python 3.12.14 runtime and numpy 2.3.5:
+
+- C3 tests: 26 run, 26 pass, 0 skipped, 0 failed.
+- C3 validation: 4 B1 dev fixture samples; main 280 rows; extended 360 rows.
+- A4 main validation: 4 samples, 280 rows, 80 clean rows, 200 shuffle rows,
+  0 optional rows, 2 runs. Extended: 360 rows, 80 optional rows.
+- Perturbation evidence: 32 B1 rows plus 8 all-static rows; the 8 all-static
+  rows have zero changed pixels (5 shuffle plus reverse/fill/clean), while the
+  five shuffle permutations remain distinct and non-identity. Every checked
+  treatment preserves the protected tail and target hashes.
+- A4 negative cases: 16 of 16 failed as expected, including missing long clean,
+  missing shuffle repeat, missing prediction step, both windows missing tail,
+  duplicate row, identity shuffle permutation, wrong changed-pixel count,
+  off-by-one target ids, non-finite metric, wrong run id, missing short run
+  manifest, wrong config/data hash, and truncated/non-finite/out-of-range
+  predictions. Failure rows are retained in the evidence; no condition is
+  silently intersected away.
+- Last-frame-copy negative control: all 28 B1 control rows identical; all 28
+  prefix-probe rows changed. Cross-process perturbation/prediction payloads
+  match with `PYTHONHASHSEED` fixed to 20241218.
+- Row order was reversed and A4 validation still passed; 2+1 short-window tail
+  batches produce identical predictions. The hand example and independent
+  bootstrap recomputation pass; the group-size-2/1 fixture gives 0.055
+  group-equal E2 rather than 0.04 member-weighted E2.
+
+### Evidence layout and limits
+
+The separate `C3-v1-evidence` directory contains the A4 fixture roots, main and
+extended CSVs, `c3_perturbations.csv`, `c3_perturbation_plans.json`,
+`c3_zero_change_summary.json`, `c3_per_sample_effects.csv`,
+`c3_group_effects.csv`, `c3_stratum_effects.csv`,
+`c3_sample_step_scores.csv`, `c3_bootstrap_main.json`,
+`c3_bootstrap_fixture.json`, resample indices/draws, `c3_hand_checks.json`,
+`c3_lastframe_control.csv`, `c3_prefix_probe.csv`, `c3_negative_checks.csv`,
+`c3_cross_process.json`, `c3_a4_validation.json`, `c3_summary.md`, environment
+and command logs. The evidence is synthetic-fixture engineering material, not
+A4 formal training evidence, pilot_check, or a paper result.
+
+Out of scope for C3 v1: C2 weight loading, training, GPU work, downloads, real
+data, a pilot_check manifest, formal evaluation, C4, threshold/significance/G1
+decisions, changes to A4/B1/generator/protocols/thresholds, and any claim that
+the fixture probes demonstrate learned motion. The C3 evidence does not rerun
+the C2 80-step check or the B6 audit.
+
+## C3 v2 targeted validation and proof-path repair
+
+C3-v2 starts from the C3-v1 44-file baseline. The 44 technical files are copied;
+this round edits only `README.md`, `temporal_review/evaluation.py`,
+`tools/c3_validate.py`, and `tests/test_evaluation.py`. The allowed
+`temporal_review/perturbations.py` remains byte-identical, which preserves the
+original seed, permutation and reverse/fill rules exactly. `records.py`, the
+configuration, the protocol, B1/B2 generators, C2 model/trainer, A4 code and
+upstream are unchanged. C3-v1 code and evidence remain in place, and the
+synthetic fixture samples, scoring formulas, fixed perturbation base seed,
+five-repeat permutation rule and bootstrap rule are unchanged.
+
+### Checked entry and independent source basis
+
+The explicit checked entry in `temporal_review/evaluation.py` is:
+
+```python
+checked_evaluation(
+    split_rows,
+    metric_rows,
+    run_manifests,
+    source_provider,
+    *,
+    expected_split,
+    expected_config_sha256,
+    expected_data_sha256,
+    expected_dataset=None,
+    include_optional=False,
+    base_seed=2024,
+) -> CheckedEvaluation
+```
+
+`source_provider` may be a callable receiving a split row or a mapping keyed by
+the complete sample identity `(dataset, split, source_id, group_id, sample_id,
+origin)`. It returns the original unperturbed float32 `[20,1,64,64]` source
+frames. The checked entry returns the A4 summary, the original split and metric
+rows, source checks, per-row metric checks, and the split-authoritative
+`SampleEffect`, `GroupEffect` and `StratumEffect` objects.
+
+Check order is fixed:
+
+1. A4 validates structure, run manifests, complete pairing, config/data
+   versions, and duplicate/incomplete rows.
+2. C3 recomputes source, protected-tail and target SHA-256 digests directly
+   from original pixels using contiguous little-endian float32 T/C/H/W bytes
+   and compares them with the split (`verify_split_sources`).
+3. C3 checks every metric row against the split and original pixels
+   (`verify_metric_rows_against_sources`): actual target and protected-tail
+   digests, unsplit target ids, mechanism from
+   `split.parameters["mechanism"]`, complete sample membership, and the
+   perturbation plan rebuilt from the complete sample identity, base seed 2024
+   and the full five-repeat dedup order. It checks expected seed, permutation,
+   processed pixels, changed-pixel count, reverse/fill transform and changed
+   protected frames. Row-provided seeds are never used as truth.
+4. Only after those checks does C3 compute split-authoritative per-sample,
+   group and stratum effects. Production evidence calls the checked entry
+   before producing summaries and bootstrap intervals.
+
+`load_checked_evaluation(config_path, root, run_ids, source_provider, ...)`
+reads split, metric and run-manifest files through the A4 interfaces and then
+calls the same checked entry. `verify_split_sources` and
+`verify_metric_rows_against_sources` are separately callable for a pre-write
+gate. `metric_rows_for_prediction(..., history=history)` requires the actual
+input given to the predictor. It checks the window length, target and final
+two frames. It undoes reversible prefix transforms and verifies the source
+digest. For fill, all eight prefix frames must equal frame 8. The readback
+entry checks the actual configuration and split file digests before pairing.
+The validation script checks the records before writing and again on readback.
+
+### What C3-v2 changes
+
+- Target content is checked, not only target ids or copied split hashes. A
+  shifted `[9..18]` short-window target, a single-pixel target change, or a
+  changed final-two-frame history is rejected by the metric-row gate.
+- The first fixed sample's shuffle repeat 1 is independently rebuilt. Ten
+  coherent rows that all report 0 or 999999 changed pixels, a seed plus one, or
+  a legal cyclic rotation of the permutation are rejected; reverse and fill
+  changed-pixel counts are independently checked.
+- Mechanism and group membership are determined by the complete split and its
+  `parameters.mechanism`. One SYN-02 member labelled SYN-01 or the whole SYN-02
+  group relabelled SYN-01 is rejected. A constructed three-member group is
+  handled from its split member list; there is no fixed two-member assumption.
+- The static sample is a separate full positive control: its temporary A4 root
+  has 1 sample, 70 main rows, 50 shuffle rows, five distinct non-identity
+  permutations, zero changed pixels, checked source/readback and S/G/D all
+  zero. It is never added to the four-sample research strata.
+- The C3-v2 evidence adds a separate `c3_static_control.json`, checked-entry
+  counts, new negative rows, and a v1/v2 common-data comparison. The v1 first
+  failure records are preserved as `c3_v1_acceptance.md` and
+  `c3_v1_first_failure_probe3.txt` alongside the new evidence.
+
+### Pure algebraic helpers and preconditions
+
+`group_effects`, `stratum_effects` and `paired_group_bootstrap` remain pure
+algebraic functions over already supplied effects. The default
+`per_sample_effects(metric_rows)` uses the metric mechanism labels and is only
+for hand fixtures or already checked rows. Production C3 uses
+`checked_evaluation` (or `per_sample_effects(metric_rows, split_rows=...)` after
+the same checks); it should not be treated as a source-integrity validator by
+itself.
+
+### Tests and commands
+
+From `C3-v2`:
+
+```powershell
+python -B -m unittest tests.test_evaluation tests.test_records -v
+python -B tools/c3_validate.py --output <new-evidence-directory>
+```
+
+Shortest checked replay of the comparison after validation:
+
+```powershell
+python -B -c "from pathlib import Path; from tools.c3_validate import write_v1_v2_comparison; write_v1_v2_comparison(Path(r'..\C3-v1-evidence'), Path(r'..\C3-v2-evidence'))"
+```
+
+C3-v2 checked results with NumPy 2.3.5 (Python 3.12.14 for the integration tests):
+
+- C3 tests: 34 passed including two integration regressions. A4: 42 passed.
+- Main fixture: 4 samples, 280 rows, 80 clean, 200 shuffle, 0 optional,
+  2 runs. Extended: 360 rows, 80 optional. Main pre-write/post-read checks:
+  280/280 and 4 split source checks; extended: 360/360 and 4 source checks.
+- Negative evidence: 52 rows, 52 rejected as expected (25 main and 27 extended
+  rows); this includes the original 16 classes, target-shift, single-pixel
+  target, changed protected tail, coherent ten-step pixel/seed/permutation
+  forgeries, reverse/fill count forgeries, one-member mechanism and whole-group
+  mechanism.
+- Separate static control: 1 sample, 70 main rows, 50 shuffle rows, five
+  distinct non-identity permutations, all 50 shuffle rows zero changed pixels,
+  one group, S=G=D=0.0, and checked source/readback counts 1/70.
+- Common v1/v2 data: 280 main rows and 360 extended rows have identical MSE and
+  MAE; per-sample, group and stratum E2/E10/Ep/S/G/D are identical; the 6-group
+  bootstrap fixture has identical 12,000 indices, 2,000 S/G/D draws and all
+  intervals. There is no numeric change to explain; v2 only adds proof and
+  separate controls.
+- C3-v2 does not run C4, C2 training, the C2 80-step check, B6, real data,
+  GPU work, downloads, Git, pilot_check or formal evaluation. All outputs are
+  `synthetic_fixture` engineering evidence, not a research conclusion.
