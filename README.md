@@ -23,14 +23,27 @@ it does not add KTH model code, training, GPU work, or formal evaluation. C1
 adds CPU-only last-frame-copy, SYN-01-only analytic linear-reference, and
 two-frame Horn-Schunck optical-flow baselines for synthetic-fixture engineering
 validation; it does not implement C2/C3, train a model, use a GPU, download
-data, or perform formal-test/pilot_check evaluation.
+data, or perform formal-test/pilot_check evaluation. C2 adds a single-layer
+ConvLSTM predictor and a reusable CPU trainer with explicit short-budget
+overfit, no-gradient dev evaluation, latest/best checkpoints, and exact
+checkpoint continuation. C2-v2 is a targeted trainer repair of C2-v1: absolute
+budget shortfalls fail explicitly, best selection is limited to the global
+evaluation grid, optimizer parameter identity and numeric finiteness are
+checked, and new runs seed Python random plus Torch. C2 is an engineering
+trainer check only; it does not implement C3 perturbation or C4 pilot training,
+use a GPU, use real data, build a pilot_check manifest, or perform formal-test
+evaluation.
 
 C1 uses only fixed and dev B1 synthetic fixtures. Its two-frame methods receive
 only history pixels. The SYN-01 analytic reference additionally uses the known
 B1 Appearance and is explicitly extra-information metadata, not a general
 pixel-only baseline or an entry in a general ranking. C1 evidence is separate
 from A4 run records and does not create a run_id, training result, perturbation
-result, or formal metric.
+result, or formal metric. C2 uses only a fixed two-sample B1 SYN-01 train batch
+and a fixed dev sample for its short-budget check; its model receives history
+pixels only, never a target, sample id, position, appearance, or group. C2
+evidence is separate from A4 run manifests and does not create an A4 run_id,
+formal metric, peak-GPU-memory claim, or pilot result.
 
 A3/A4/B1/B2/B5 data are `synthetic_fixture`; B3 raw inputs are public MNIST
 training files plus the sealed author Moving MNIST test file, which is never
@@ -42,8 +55,10 @@ The B4 sealed KTH test subjects are metadata only and never decoded, extracted
 into frames, or written to A4. A4 does not implement models, perturbation
 generation, metric computation, statistical analysis, or formal test access.
 B5 does not train a model; its known-appearance analytic repaint is a
-deterministic calibration control, not a learned predictor. No example, fixture,
-or engineering test is a model result. This repository does not claim that GPU
+deterministic calibration control, not a learned predictor. No A3/A4/B1/B2/B3/
+B4/B5/B6/C1 example, fixture, or engineering test is a model result. C2 records
+a short-budget synthetic ConvLSTM fit as trainer engineering evidence, not a
+pilot, formal-test, or paper result. This repository does not claim that GPU
 training or a paper has been reproduced.
 
 ## Requirements
@@ -65,6 +80,18 @@ training or a paper has been reproduced.
   analytic-reference formulas themselves need no third-party package, but
   `temporal_review.baselines` imports numpy at import time and does not silently
   switch to another algorithm if it is unavailable.
+- C2 ConvLSTM training uses the optional dependencies in
+  `requirements-training.txt`: `torch==2.6.0` and `numpy==2.3.5` via the
+  official CPU index form. The checked C2-v2 run reused an existing isolated
+  torch environment and installed `numpy==2.3.5` into that environment, using
+  only `device="cpu"`. The clean official-CPU installation method is provided
+  but was not verified by that run. Actual local environment details are kept
+  in this round's local evidence, not in this README or requirements file. No
+  package was installed into global environments and no GPU operation was
+  performed. Importing `temporal_review.convlstm` or
+  `temporal_review.trainer` is safe without torch; constructing or training
+  raises an explicit dependency error. The C2 tests skip torch cases when
+  torch is unavailable.
 - Real KTH AVI decoding and explicit KTH HTTPS fetching use the optional
   isolated dependencies in `requirements-kth.txt`:
   `imageio-ffmpeg==0.8.2` (bundled FFmpeg `9.0.2-essentials_build`) and
@@ -125,6 +152,22 @@ python3.12 -m venv .venv-c1
 .venv-c1/bin/python -m pip install -r requirements-baselines.txt
 ```
 
+For C2 ConvLSTM/trainer, use an isolated environment with PyTorch and NumPy.
+The checked C2-v2 run reused an existing isolated torch environment and
+installed `numpy==2.3.5` there, using only `device="cpu"`. The clean CPU method
+below was not verified by that run. On a clean machine, create a separate
+`.venv-c2` and install the pinned CPU-index requirements:
+
+```powershell
+py -3.12 -m venv .venv-c2
+.\.venv-c2\Scripts\python.exe -m pip install -r requirements-training.txt
+```
+
+```bash
+python3.12 -m venv .venv-c2
+.venv-c2/bin/python -m pip install -r requirements-training.txt
+```
+
 Run the commands below from the repository root; spaces and non-ASCII
 characters in the working directory and its parents are supported.
 
@@ -146,6 +189,8 @@ python -B -m temporal_review.moving_mnist verify --raw-root <raw-root> --output 
 python -B -m unittest tests.test_baselines -v
 python -B -m temporal_review.synthetic --split dev --limit 2
 python -B tools/c1_validate.py --output <new-C1-evidence-directory> --dev-limit 4
+python -B -m unittest tests.test_trainer -v
+python -B tools/c2_validate.py --output <new-C2-evidence-directory> --max-updates 80
 ```
 
 The B1/B2/B5 commands are explicit engineering/calibration commands. The B5
@@ -1876,6 +1921,182 @@ The linear reference is reported separately from the pixel-only methods and is
 not compared in a general baseline ranking. No formal-test performance, model
 training, GPU work, perturbation, or paper result is claimed.
 
+## C2 v2 ConvLSTM and targeted trainer repair
+
+C2 v2 starts from the C2-v1 code baseline and keeps the single-layer PyTorch
+ConvLSTM model unchanged. It is a targeted trainer repair on a fixed two-sample
+B1 SYN-01 **train** batch plus a fixed dev sample, not a C3 perturbation, C4
+pilot, formal-test, or paper result. It declares upstream commit
+`292c0472d2d3f503aa933e7b07dd0773dcde9423`; Git was not used for the C2 work.
+Of the 40 C2-v1 technical files, only `temporal_review/trainer.py`,
+`tests/test_trainer.py`, `tools/c2_validate.py`, this README and
+`requirements-training.txt` are edited; the model and the other 35 files are
+byte-identical.
+
+### Model contract
+
+`temporal_review/convlstm.py` implements one ConvLSTM layer:
+
+- input one channel, 64x64, float32 in `[0,1]`, history T in `{2,10}`;
+- hidden channels 32, 3x3 convolution, padding 1, spatial size preserved;
+- gate-channel order is **input, forget, output, cell_candidate**;
+- every forward call allocates fresh zero `(h,c)` state, independently per batch
+  and per call; state is never cached across batches;
+- the encoder consumes every history frame in time order;
+- the first decoded frame is `sigmoid(output_head(final encoder hidden state))`;
+  later frames feed only the previously predicted frame back into the same cell
+  and carry `(h,c)`;
+- a 1x1 hidden-to-one-channel output head plus sigmoid gives the final
+  `[B,10,1,64,64]` prediction.
+
+The model forward accepts history and horizon, never a target. It does not use
+a target for recursion, teacher forcing, augmentation, or random inference. It
+does not accept sample parameters, positions, appearance, group ids, or
+future frames. The default model has 38,177 parameters. Torch is imported
+safely: import succeeds without it, while construction/training raises a clear
+`ConvLSTMError` dependency message. `forward` rejects wrong shapes, wrong T,
+nonfinite values, and values outside `[0,1]`.
+
+### Trainer contract
+
+`temporal_review/trainer.py` exposes `TrainConfig`, `Trainer`, `make_model`,
+`make_optimizer`, and `make_batches`. The reusable batch contract is:
+
+- a batch iterator yields mappings with `x`, `y`, optional `sample_ids`, and
+  optional `group_ids`, or plain `(x,y)` pairs;
+- one yielded batch is one optimizer update; its sample count is the effective
+  batch for that update;
+- `make_batches(..., batch_size=8)` defaults to effective batch 8 and preserves
+  the tail; the trainer itself never drops a batch;
+- loss is full-image, all-ten-step MSE averaged over the samples in the batch
+  (per-sample weighting; a smaller tail is not divided by the nominal batch
+  size);
+- defaults are AdamW, learning rate 0.001, weight decay 0.01, seed 2024,
+  horizon 10, device CPU, torch threads 1, 1500 updates, dev every 150;
+- `train_step` performs one finite-gradient update; `evaluate` is no-gradient
+  and returns sample-weighted dev MSE/MAE; dev never updates parameters;
+- `Trainer.fit` treats `max_updates` as an absolute target: a short stream
+  raises `TrainingError` with completed/expected counts, writes `failure.json`
+  when a run directory was supplied, and never cycles the iterator. Reaching
+  the target with zero additional updates is legal; a 2+1 tail and normal
+  continuation remain supported;
+- step 0 and pause endpoints are diagnostic only. Only updates on the global
+  `eval_every` grid participate in best selection; before the first grid point
+  only `latest.pt` is written. The executed interval is checkpointed; resume
+  keeps the saved interval. A load-time `eval_every_override` may only confirm
+  that interval. A larger final update target remains supported.
+- optimizer construction checks parameter **object identity** against the exact
+  trainable model set (no other-model optimizer, missing, duplicate or extra
+  parameter), including restore. Learning rate and weight decay must be finite
+  real numbers (not booleans); actual optimizer values and nonfinite
+  predictions/metrics are also rejected;
+- `Trainer.new` is the new-run entry: it seeds Python `random` and Torch from
+  `config.seed` before model creation. Restore uses the saved Python/Torch RNG
+  states. The seed is also applied by `make_model`;
+- best dev MSE wins, equal scores keep the earlier checkpoint; `latest.pt` and
+  `best.pt` are written only into a new run directory; an existing run
+  directory is refused and failure records are written on errors.
+
+The model and optimizer intentionally know nothing about B1/B2 internals. The
+B1/B2 adapters used by tests build ordinary `x`/`y` tensors; the same trainer
+therefore accepts either generator through the batch iterator.
+
+### Checkpoints and continuation
+
+A checkpoint is marked with schema `c2-trainer-checkpoint-v2` and kind
+`c2-trusted-trainer-checkpoint`. It stores the model state, optimizer state,
+model architecture, optimizer class, configuration, compatibility fingerprint,
+actual evaluation interval, context length/horizon, JSON data identity and
+fingerprint, update/step/sample counters, batch cursor, sample order, batch
+sizes, records, torch/Python RNG state, best metric/update/state, source
+information, and actual environment. A restored run creates fresh model and
+optimizer objects first, then loads only a trusted checkpoint and checks
+architecture, optimizer class, window, data identity, configuration, and the
+evaluation interval. The final update target may be increased; the evaluation
+interval must always match the saved one, including explicit overrides.
+Wrong window, data, configuration, interval, or checkpoint kind raises a
+field-localized `TrainingError`. A checkpoint is CPU-loaded; no GPU path is
+implemented.
+
+### Files and commands
+
+C2 v2 keeps the C2-v1 model file unchanged and edits the trainer, tests,
+validator, README and requirements:
+
+- `temporal_review/convlstm.py` — unchanged single-layer model, gate order,
+  zero state, decoder, and architecture/validation errors.
+- `temporal_review/trainer.py` — v2 short-budget failure, global-grid
+  selection, optimizer/numeric validation, RNG seeding and checkpoint checks.
+- `tests/test_trainer.py` — 30 C2-v2 tests (29 run with torch; the no-torch
+  branch is the twenty-seventh).
+- `tools/c2_validate.py` — v2 fixed short-budget validation, v2 counterexample
+  evidence, independent-process seed probe and v1/v2 comparison.
+- `requirements-training.txt` — CPU-index reproducible dependency pin without
+  machine-specific paths or install history.
+- This README section.
+
+```text
+python -B -m unittest tests.test_trainer -v
+python -B tools/c2_validate.py --output <new-C2-evidence-directory> --max-updates 80
+```
+
+The checked C2-v2 validation used the explicit short budget 80, effective batch 2,
+eval every 10, seed 2024, fixed train samples
+`syn01-train-g000000-s1` and `syn01-train-g000001-s1`, and fixed dev sample
+`syn01-dev-fixed-s1`. It trained separate fresh T=2 and T=10 models, saved
+latest/best checkpoints, and used three fixed train samples in a `[2,1,2,1]`
+batch schedule for exact continuation. On this fixed batch, train MSE fell
+from `0.254705` to `0.023408` (T=2) and from `0.254720` to `0.003103` (T=10);
+the final dev MSE was `0.027786`/`0.007461`. The all-black full reference was
+`0.002526` and last-frame copy was `0.004384`; the model did **not** beat the
+all-black full-image error in either window at 80 updates. Final foreground
+errors were `0.437041`/`0.466398` and final motion-region errors were
+`0.222945`/`0.230788`, versus all-black foreground `0.504674` and motion
+`0.249419`; these remain high, so this is not a motion-prediction claim. The
+best dev checkpoint was at update 80 in both windows, so this 80-update curve
+is budget-limited and not converged. All
+continuation comparisons passed with actual maximum absolute difference `0.0`
+(sample order, counters, subsequent losses/gradients, final parameters,
+optimizer state, predictions, best metric/update, Python random state and Torch
+RNG state). Same-seed replay and best-tie-earlier checks passed; all ten
+wrong-window/data/config/interval/checkpoint-kind resume attempts were rejected.
+The v2 short-budget, selection-grid, optimizer-binding and numeric-contract
+counterexamples all passed, the independent-process seed check matched, and all
+178 v1/v2 comparison rows were exact. To repeat that optional comparison,
+append `--v1-evidence <trusted-local-v1-directory>` to the validation command.
+Only use trusted checkpoints. Without this flag the v1 comparison is skipped. The C2 test suite and this validation are
+engineering evidence only. The checked run reused an existing isolated torch
+environment and installed numpy 2.3.5 there; every model/trainer operation used
+`device="cpu"` and no GPU operation was invoked. The clean official-CPU method
+in `requirements-training.txt` was not verified by this run; detailed local
+environment and installation notes remain in this round's local evidence.
+
+### Evidence and limits
+
+C2-v2 evidence is stored separately in `C2-v2-evidence`:
+`c2_validation_plan.json` (written before training), fixed-sample metadata,
+`c2_overfit_curve.csv`, `c2_overfit_reference_metrics.csv` (all-black,
+last-frame-copy, model initial/final, foreground/motion masks),
+`c2_resume_comparison.csv`/`.json`, `c2_same_seed_replay.csv`,
+`c2_negative_resume_checks.csv`, `c2_v2_counterexamples.csv`,
+`c2_v1_v2_comparison.csv`, `c2_validation_metadata.json`,
+`c2_checkpoint_manifest.json`, `c2_summary.md`, `c2_test_log.txt`,
+`c2_no_torch_discovery_log.txt`, `c2_validation_log.txt`, `c2_environment.txt`,
+fixed checkpoints under `checkpoints/`, counterexample runs and failure records
+under `counterexamples/`, and the deliberately invalid `negative_checks/`
+payloads used only for rejection tests. The overfit is a short single-batch
+engineering check, not a pilot: batch 2 differs from default 8, 80 updates
+differ from 1500, and eval every 10 differs from 150. Full-image MSE can be
+dominated by sparse background; foreground/motion errors are reported
+separately, so a decrease in full MSE alone is not evidence of motion
+prediction. See `c2_summary.md` for the exact initial/final/reference errors,
+per-metric continuation differences and the v2 counterexample results. The
+checked C2 tests are 30 methods: 29 torch cases pass and the no-torch branch is
+skipped when torch is present; with the DSH no-torch interpreter the same
+discovery skips 29 torch cases and passes the no-torch dependency-error case.
+No A4 run_id, formal metric, C3 perturbation, C4 pilot, GPU memory claim, or
+paper result is produced.
+
 ## Tests
 
 `python -B -m unittest discover -s tests -v` runs the retained A3/A4 tests
@@ -1889,7 +2110,18 @@ tests. The C1 review ran `tests.test_baselines` (15 tests) and the
 dependent `tests.test_synthetic` B1 generator suite (25 tests); it did not
 rerun the remaining 166 retained A/B tests or the B6 audit. The checked C1 run
 used the existing runtime `numpy==2.3.5`; no package or system-environment
-change was made. The retained suite uses standard-library
+change was made. C2-v2 adds 30 tests in `tests/test_trainer.py`. With torch
+available, 29 cases run and the no-torch branch is skipped; with the DSH
+no-torch interpreter, 29 cases are skipped and the explicit missing-dependency
+case passes without importing a model. The C2 tests cover model architecture,
+gate order, zero-state reset, output shape/range, T=2/10, target replacement
+before an update, two-sample batch independence, same-seed replay, optimizer
+contract, single-step updates, no-gradient dev evaluation, 2+1 tail/order,
+empty/invalid/nonfinite/out-of-range inputs, best-tie-earlier, new-run-dir and
+save/load behavior, incompatible checkpoint rejection, and B1/B2 sample
+adapters feeding the same trainer. The checked C2 environment ran only
+`tests.test_trainer`; it did not rerun the retained 191 or the B6 audit. The
+retained suite uses standard-library
 temporary directories,
 checks CLI exit codes and stdout through subprocesses, exercises Unicode and
 space-containing paths, covers the complete A4 main comparison (three samples,
@@ -2050,3 +2282,11 @@ metric records, pure-pixel generalization of the appearance-dependent SYN-01
 analytic reference, and any claim that Horn-Schunck must beat last-frame copy.
 The C1 tests and validation are synthetic-fixture engineering evidence, not a
 paper result.
+
+Out of scope for C2: C3 perturbation or pairing experiments, C4 pilot training
+or the 1500/3000-update protocol decision, formal-test or pilot_check
+evaluation, real Moving MNIST/KTH training, GPU work, downloads, changing
+B1/B2/A4/C1 or generators, A4 run_id/formal-metric/peak-GPU-memory records,
+and any claim that a short single-batch fit is a pilot or paper result. C2's
+checked run is an explicit 80-update, effective-batch-2 engineering smoke, not
+a default 1500-update run.

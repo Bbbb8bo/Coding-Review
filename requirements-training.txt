@@ -1,0 +1,17 @@
+# C2 v2 training dependency set.
+#
+# The checked run used an isolated environment that inherited an existing torch
+# installation and installed numpy 2.3.5 into that environment. All operations
+# used device="cpu". The clean official-CPU method below was not verified by
+# that run. Machine-specific local environment/install notes are kept only in
+# this round's local evidence, not in this file or the generated summary.
+#
+# Clean official-CPU reproduction (create the venv outside the deliverables):
+#   python -m venv .venv-c2
+#   .venv-c2\Scripts\python.exe -m pip install -r requirements-training.txt
+#
+# This index form requests the official CPU wheel rather than a CUDA build:
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+torch==2.6.0
+numpy==2.3.5
