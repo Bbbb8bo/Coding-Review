@@ -46,7 +46,13 @@ authoritative, and runs a separate full A4 positive control for a static
 sample. C3-v2 preserves the v1 samples, scoring formulas, seeds, permutation
 rule and bootstrap rule; it does not add thresholds, significance, G1
 decisions, training, GPU work, C2 weights, C4, pilot_check or formal-test
-evaluation.
+evaluation. C4a is CPU inference-only preparation for the small pilot: it
+verifies only reviewed C2-v2 T=2/T=10 latest checkpoints, binds two independent
+real models to a history-only adapter, reproduces C2 training-reference
+scores, and drives real-model SYN-01 dev predictions through the accepted C3
+checked path. It does not train, update parameters, use GPU, access real data,
+build a pilot_check, perform formal evaluation or start the C4 1500-step
+pilot.
 
 C1 uses only fixed and dev B1 synthetic fixtures. Its two-frame methods receive
 only history pixels. The SYN-01 analytic reference additionally uses the known
@@ -117,6 +123,9 @@ not claim that GPU training or a paper has been reproduced.
   The C3 tests and validation are synthetic-fixture CPU engineering evidence
   and do not require the C2 torch environment. The C3-v2 checked path was
   retested with the same runtime and NumPy only; no package was installed.
+  C4a uses the existing C2-v1-env (Python 3.13.9, Torch 2.6.0+cu124, NumPy
+  2.3.5) with CPU-only, single-thread inference; it installs nothing and reads
+  reviewed checkpoints through explicit command-line paths.
 - Real KTH AVI decoding and explicit KTH HTTPS fetching use the optional
   isolated dependencies in `requirements-kth.txt`:
   `imageio-ffmpeg==0.8.2` (bundled FFmpeg `9.0.2-essentials_build`) and
@@ -2630,3 +2639,168 @@ C3-v2 checked results with NumPy 2.3.5 (Python 3.12.14 for the integration tests
 - C3-v2 does not run C4, C2 training, the C2 80-step check, B6, real data,
   GPU work, downloads, Git, pilot_check or formal evaluation. All outputs are
   `synthetic_fixture` engineering evidence, not a research conclusion.
+
+## C4a CPU inference-only model-to-C3 preparation
+
+C4a starts from the C3-v2 repository baseline. It is **not** C4: no 1500-step
+pilot, no 50-step hardware calibration, no training, no parameter update, no
+GPU operation, no real data, no pilot_check, no formal evaluation, no network
+and no Git. The only new files are:
+
+- `temporal_review/pilot_adapter.py` — reviewed-checkpoint loader, two-model
+  history-only inference adapter, input/parameter audit and real-model C3 row
+  builder.
+- `tests/test_pilot_adapter.py` — real-checkpoint adapter and C3 interface
+  tests.
+- `tools/c4a_validate.py` — CPU validation, C2 reference reconstruction,
+  diagnostics, A4 engineering fixture and evidence writer.
+
+Only `README.md` was edited; all other baseline files are unchanged.
+
+### Checkpoint provenance
+
+The validator takes `--checkpoint-manifest` and `--checkpoint-root` arguments.
+It verifies every manifest file size/SHA-256, but loads **only** these two
+entries:
+
+- `checkpoints/overfit_T2/latest.pt`
+- `checkpoints/overfit_T10/latest.pt`
+
+For each selected file the adapter verifies the reviewed manifest digest and
+size, C2-v2 checkpoint schema/kind and `checkpoint_type=current`, ConvLSTM
+architecture, window T=2/T=10, horizon 10, seed 2024, 80 completed updates,
+best update 80, 160 samples seen, 80 two-sample batches, the complete
+`data_identity` for the first two SYN-01 train samples and the C2 source
+provenance (`upstream_commit=292c047...`, no Git). The two model instances and
+their context-specific bindings are independent; swapped checkpoints/models
+are rejected. Actual selected checkpoint paths and hashes are in the evidence,
+not in repository source.
+
+### Adapter and C3 interface
+
+```python
+load_reviewed_models(manifest_path, checkpoint_root) -> PilotModels
+PilotModels.predict(context, history) -> PredictionBatch
+build_c3_metric_rows(
+    models, split_rows, source_provider, *,
+    short_run_id, long_run_id, model_name,
+    seed=2024, base_seed=2024, batch_size=2,
+) -> C3RowBuild
+```
+
+`predict` accepts only a CPU float32 history tensor with shape
+`[B,T,1,64,64]` and range [0,1]; T must match the context and the paired model
+binding. It uses eval mode and no-grad, verifies that the input tensor was not
+modified, returns a copy of the actual input history, and records parameter
+digests. `build_c3_metric_rows` reconstructs short and long histories from
+unperturbed source pixels, applies the frozen C3 five-repeat shuffle plus
+reverse/fill only to the long model, runs the real models in 2+1 batches, and
+calls the repository's `metric_rows_for_prediction` with the exact history
+that was passed to the model. The C3 source/target checks remain active. The
+builder exposes batch input/prediction digests, source checks and perturbation
+plans; no target enters a predictor.
+
+### C2 reference and dev interface
+
+The first diagnostic reconstructs the C2 two-sample SYN-01 train batch and
+compares the real reviewed model_final predictions with
+`c2_overfit_reference_metrics.csv`; it separately records float32 and float64
+reductions, foreground/motion-region errors and all-black/last-frame-copy
+controls. Input-swap and per-frame mean-brightness diagnostics are separate
+from, and never mixed into, C3's five perturbations.
+
+The second diagnostic uses the first three general SYN-01 dev groups (3
+samples, 3 groups), 2+1 evaluation batches, and the accepted C3 checked path.
+A4 records are explicitly `synthetic_fixture` engineering records. They bind
+the actual reviewed checkpoint digests, evaluation sample ids/source hashes,
+split/config hashes, seed and baseline commit; the A4 `updates` value is the
+reviewed checkpoint's real 80, with
+`training_performed_in_c4a=false`, and `elapsed_seconds`/`peak_memory_bytes`
+describe C4a inference/scoring (CPU) rather than training time or GPU memory.
+The `dev_metric` is the actual mean clean full-image MSE on the three
+engineering dev groups, not a training-selection metric. The main table has
+210 rows and the extended table 270 rows; both pass the checked C3 path and
+S-G-D identity checks. This does not define a threshold or a formal lower
+bound.
+
+### Commands
+
+From `C4a-v1`, with the reviewed manifest/root supplied as arguments:
+
+```powershell
+$env:C4A_CHECKPOINT_MANIFEST = '<reviewed-checkpoint-manifest.json>'
+$env:C4A_CHECKPOINT_ROOT = '<reviewed-checkpoint-root>'
+python -B -m unittest tests.test_pilot_adapter tests.test_evaluation tests.test_records -v
+python -B tools/c4a_validate.py `
+  --checkpoint-manifest '<reviewed-checkpoint-manifest.json>' `
+  --checkpoint-root '<reviewed-checkpoint-root>' `
+  --output '<new-c4a-evidence-directory>'
+```
+
+The validator defaults the C2 reference CSV to
+`<reviewed-checkpoint-root>/c2_overfit_reference_metrics.csv`; pass
+`--reference-metrics` to override it. Checkpoint weights are never copied into
+the repository or evidence tree.
+
+### Checked C4a results
+
+Using the C2-v1-env environment (Python 3.13.9, Torch 2.6.0+cu124, NumPy 2.3.5,
+CPU single thread):
+
+- Checkpoint manifest: 16 entries verified, all size/SHA-256 valid; only the
+  T=2 and T=10 latest checkpoints loaded.
+- C2 reference: model_final full MSE reproduced exactly in float32
+  (0.023407956585288048 for T=2 and 0.003103092312812805 for T=10); all-black
+  0.002525836229324341 and last-frame copy 0.0043843211606144905 matched.
+  Float32/float64 full-MSE reduction maximum difference was about 2.75e-9.
+- Dev C3 interface: 210 main/270 extended rows, 18 2+1 batches, 3 independent
+  source checks, 5 plans per sample, and S-G-D maximum absolute difference 0.0.
+  The long-model shuffle effect S on the three dev groups is below 1.8e-9
+  in magnitude (near zero); the short model's clean MSE is about 0.0228 and the
+  long model's about 0.00256 on these engineering dev groups.
+- Both models are worse than all-black in full-image MSE on the train and dev
+  engineering checks; the long model is better than last-frame copy but still
+  above all-black. Input swap/mean-prediction-frame diagnostics do not worsen
+  the score. These engineering diagnostics are consistent with a
+  background-dominated, low-early-history-sensitivity predictor; they do not
+  demonstrate motion learning and are not a formal or C4 research conclusion.
+- Real-checkpoint tests: 13 adapter tests, including checkpoint swap, digest
+  and size mismatch, history-only/read-only inference, wrong context, raw
+  long-history rejection, 2+1 tail batching, input order/duplicate
+  determinism, actual model-input/C3-scoring-input equality, three-group dev
+  C3, C2 reference reconstruction and negative checks.
+- C3/A4 compatibility suites remain runnable; no upstream or old delivery was
+  modified.
+
+### CPU to single-GPU 50-step calibration gaps
+
+C4a does not implement or calibrate GPU operation and gives no rental-cost
+estimate. The following are missing interfaces or records before a future
+single-card 50-step calibration; the CSV is
+`c4a_cpu_to_gpu_gaps.csv` in the evidence:
+
+| area | current C4a/C2 CPU path | needed for single-GPU 50-step record |
+|---|---|---|
+| device | CPU-only adapter and trainer | explicit GPU device, model/optimizer placement, deterministic device policy |
+| RNG | CPU Torch + Python random states | CUDA RNG state, seed, deterministic flags |
+| batch | protocol batch 8; reviewed physical batch 2; C4a 2+1 eval | physical batch, accumulation, effective batch 8, OOM fallback |
+| time/memory | CPU wall time + tracemalloc | synchronized CUDA timing, warmup, peak allocated/reserved memory |
+| checkpoint/resume | CPU model/optimizer/RNG checkpoint state | GPU state mapping, mid-run resume, CUDA RNG/optimizer device migration |
+| data | B1 CPU generation and CPU copies | host-to-device transfer policy and per-run source hashes |
+| history contract | C4a history-only T2/T10 and C3 checked path | device-aware history validation and mixed-precision/device adapter |
+| evaluation | dev-only C3 checked engineering fixture | dev/pilot_check separation, fixed selection schedule, no threshold leakage |
+| authorization | C4a only | explicit authorization for GPU calibration and later 1500/3000-step pilot |
+
+C4a is a preparation result only. All its outputs are `synthetic_fixture`
+engineering evidence; it does not start C4, execute the 1500-step pilot, build
+pilot_check or formal-test data, or make a research conclusion.
+
+
+The C4a adapter verifies model bindings before inference and checks the training
+seed against both checkpoint records. The CPU reference check uses an absolute
+tolerance of 1e-6 on float32 MSE values to allow for reduction differences.
+This is an engineering check. It does not define an experimental effect size.
+The CLI exits with an error on inconsistent references, invalid manifest
+checks, unexpected negative-test results, or a failed D identity check.
+Without NumPy or Torch, standard-library test discovery skips the adapter
+suite. Set both checkpoint environment variables before running the suite.
