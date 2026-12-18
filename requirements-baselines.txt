@@ -1,0 +1,5 @@
+# C1 CPU baselines, validation and tests require NumPy.
+# B1 generation remains independent of NumPy.
+# Create an isolated environment and run:
+# python -m pip install -r requirements-baselines.txt
+numpy==2.3.5

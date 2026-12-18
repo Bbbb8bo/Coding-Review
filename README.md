@@ -19,7 +19,18 @@ pools, a documented local two-digit protocol, A4 sample manifests, and v2
 verification/byte-accounting without training a model. B4 adds KTH action
 data access, the official subject partition, a derived video-prediction
 window protocol, isolated real-video decoding, and independent verification;
-it does not add KTH model code, training, GPU work, or formal evaluation.
+it does not add KTH model code, training, GPU work, or formal evaluation. C1
+adds CPU-only last-frame-copy, SYN-01-only analytic linear-reference, and
+two-frame Horn-Schunck optical-flow baselines for synthetic-fixture engineering
+validation; it does not implement C2/C3, train a model, use a GPU, download
+data, or perform formal-test/pilot_check evaluation.
+
+C1 uses only fixed and dev B1 synthetic fixtures. Its two-frame methods receive
+only history pixels. The SYN-01 analytic reference additionally uses the known
+B1 Appearance and is explicitly extra-information metadata, not a general
+pixel-only baseline or an entry in a general ranking. C1 evidence is separate
+from A4 run records and does not create a run_id, training result, perturbation
+result, or formal metric.
 
 A3/A4/B1/B2/B5 data are `synthetic_fixture`; B3 raw inputs are public MNIST
 training files plus the sealed author Moving MNIST test file, which is never
@@ -37,13 +48,23 @@ training or a paper has been reproduced.
 
 ## Requirements
 
-- Python 3.11 or 3.12 using only the standard library (`tomllib`, `pathlib`,
+- Python 3.11 or 3.12. A3/A4/B1/B2/B3/B4/B5/B6 and the C1 copy and SYN-01
+  analytic-reference code use the standard library (`tomllib`, `pathlib`,
   `argparse`, `unittest`, `array`, `struct`, `hashlib`, and `random` are part
-  of it).
+  of it). C1's two-frame optical-flow module imports `numpy` at module import,
+  including when only the copy or analytic function from that module is used.
 - `.python-version` records `3.12.16` as the reference interpreter for local
-  reproduction. The supported range remains Python 3.11 and 3.12.
+  reproduction. The supported range remains Python 3.11 and 3.12. The checked
+  C1 run used the existing runtime interpreter 3.12.14 and its already-present
+  `numpy==2.3.5`; no package install or system-environment change was made.
 - `requirements-bootstrap.txt` contains comments only; the bootstrap stage has
   no third-party dependencies, so there is nothing to install.
+- C1 optical flow uses the optional `requirements-baselines.txt` entry
+  `numpy==2.3.5`. For a clean isolated reproduction environment, create
+  `.venv-c1` and install that file. The B1 generator, copy baseline, and
+  analytic-reference formulas themselves need no third-party package, but
+  `temporal_review.baselines` imports numpy at import time and does not silently
+  switch to another algorithm if it is unavailable.
 - Real KTH AVI decoding and explicit KTH HTTPS fetching use the optional
   isolated dependencies in `requirements-kth.txt`:
   `imageio-ffmpeg==0.8.2` (bundled FFmpeg `9.0.2-essentials_build`) and
@@ -90,6 +111,20 @@ python3.12 -m venv .venv-kth
 The B4 offline fixtures and the upstream B3-v3 tests do not need this
 environment. Do not install these packages into the system interpreter.
 
+For the C1 two-frame optical flow, use an isolated numpy environment if the
+current interpreter does not already provide it. The checked C1 evidence run
+did not install anything: it used the existing runtime's `numpy==2.3.5`.
+
+```powershell
+py -3.12 -m venv .venv-c1
+.\.venv-c1\Scripts\python.exe -m pip install -r requirements-baselines.txt
+```
+
+```bash
+python3.12 -m venv .venv-c1
+.venv-c1/bin/python -m pip install -r requirements-baselines.txt
+```
+
 Run the commands below from the repository root; spaces and non-ASCII
 characters in the working directory and its parents are supported.
 
@@ -108,6 +143,9 @@ python -B -m temporal_review.moving_mnist fetch --raw-root <raw-root> --include-
 python -B -m temporal_review.moving_mnist check-raw --raw-root <raw-root>
 python -B -m temporal_review.moving_mnist generate --raw-root <raw-root> --output <new-evidence-directory> --config configs/pilot.toml
 python -B -m temporal_review.moving_mnist verify --raw-root <raw-root> --output <new-evidence-directory> --config configs/pilot.toml
+python -B -m unittest tests.test_baselines -v
+python -B -m temporal_review.synthetic --split dev --limit 2
+python -B tools/c1_validate.py --output <new-C1-evidence-directory> --dev-limit 4
 ```
 
 The B1/B2/B5 commands are explicit engineering/calibration commands. The B5
@@ -1678,12 +1716,180 @@ official test contents unchecked. A pass covers these engineering samples
 only. Expanded training and development lists require a new audit against
 their own expected source sets and window counts.
 
+## C1 v1 CPU prediction baselines
+
+C1 v1 adds three CPU-only synthetic-fixture baselines in
+`temporal_review/baselines.py`. It is a small engineering baseline stage, not
+a model stage. It does not implement C2/C3, train a model, use a GPU, download
+data, change B1/B2/B3/B4/B5/B6 generators, run the formal test split, run
+`pilot_check`, or create A4 run/perturbation/formal-metric records. The
+task-declared base commit is
+`d956ee55f44494d8fe7832534f724246fcc93cab`; Git was not used and that commit
+was not independently verified by C1.
+
+### Interface and invariants
+
+All prediction functions accept history `X` with shape `[B,T,1,64,64]`,
+`dtype` float32, `T` in `{2,10}`, finite pixels in `[0,1]`, and return
+`[B,10,1,64,64]` float32 values in `[0,1]` without mutating `X`. Prediction
+APIs never receive a target. `score_predictions(predictions, targets)` is the
+only function that reads targets and returns per-sample, per-step full-image
+MSE and MAE arrays of shape `[B,10]`:
+
+```python
+from temporal_review.baselines import (
+    BaselineError,
+    DEFAULT_FLOW_CONFIG,
+    LINEAR_REFERENCE_INFO,
+    validate_history_batch,
+    predict_last_frame_copy,
+    predict_linear_syn01_reference,
+    predict_two_frame_horn_schunck,
+    estimate_horn_schunck_flow,
+    warp_frame_bilinear,
+    score_predictions,
+)
+```
+
+The short context uses history frames `8..9`; the long context uses `0..9`;
+the target is always `10..19`. The two-frame methods ignore frames `0..7` and
+produce the same prediction for the same final two frames regardless of the
+context length.
+
+### Last-frame copy
+
+`predict_last_frame_copy(X)` repeats the final history frame for all ten steps.
+Every predicted step is pixel-exactly the final history frame. It uses history
+only. The C1 tests independently recompute its per-step MSE/MAE from individual
+pixels.
+
+### SYN-01 analytic linear reference
+
+`predict_linear_syn01_reference(X, appearance, *, return_diagnostics=False)`
+is a **SYN-01-only analytic reference**. It uses only the final two history
+frames and the known B1 `Appearance`:
+
+- B1 `centroid_x` on frames `T-2` and `T-1` recovers `x(-1)`, `x(0)` and a
+  constant velocity from pixels;
+- B1 `centroid_y` on the final frame recovers integer `y`;
+- B1 `render_sequence` repaints ten recovered positions.
+
+It does not receive or read future frames, future positions, or a supplied
+velocity. Its extra-information parameter is the true B1 Appearance
+(`shape`, `radius`, `intensity`). Its scene assumptions are exactly SYN-01:
+one clean symmetric object, integer y, constant velocity, no occlusion, noise,
+clipping, reflection, or wrap, inside the 64x64 frame. It is **not** a general
+pixel baseline and is not included in the pixel-only ranking; it must not be
+applied as if valid to SYN-02 acceleration ambiguity, occlusion, Moving MNIST,
+or KTH. It restores fixed and dev SYN-01 targets pixel-exactly in the checked
+validation.
+
+### Two-frame Horn-Schunck optical flow
+
+`predict_two_frame_horn_schunck(X, *, config=DEFAULT_FLOW_CONFIG)` uses only
+the last two history frames. It estimates dense flow once per sample and
+directly extrapolates the final history frame for each step; it never reads a
+target, future frame, generator position, or supplied velocity. The named
+algorithm and fixed contract are:
+
+| Parameter | Fixed value |
+| --- | --- |
+| algorithm | Horn-Schunck, multi-scale |
+| pyramid | 3 levels; 5-tap binomial `[1,4,6,4,1]/16` filter, decimate by 2 |
+| iterations | 50 per level |
+| alpha | 0.5 |
+| smoothing | 5x5 normalized box filter, edge replicate |
+| flow direction | `u` column/right, `v` row/down |
+| flow unit | pixels per frame |
+| grayscale | float32 `[0,1]` as supplied, no gamma/rescale |
+| interpolation | bilinear |
+| boundary fill | replicate/clamp |
+| extrapolation | step `k=1..10` samples the last history frame at `(x-k*u, y-k*v)`, direct and non-recursive |
+| future use | none |
+
+`estimate_horn_schunck_flow(previous, current)` exposes the dense flow field.
+`warp_frame_bilinear(frame, flow_u, flow_v, *, step=1, border="replicate")`
+exposes the fixed sampling rule and is separately tested with known right,
+left, up, down, and two-step flow fields. A positive `u` moves content right;
+a positive `v` moves content down. The known-field peak checks, the
+replicate-only boundary check, and the constant/static zero-flow check are all
+explicit in the unit tests and validation metadata.
+
+### Files and commands
+
+C1 v1 adds:
+
+- `temporal_review/baselines.py` — prediction APIs, flow implementation,
+  analytic reference, scoring, and frozen contracts.
+- `tests/test_baselines.py` — 14 C1 tests.
+- `tools/c1_validate.py` — small B1 fixed/dev validation run and CSV/metadata
+  writer.
+- `requirements-baselines.txt` — `numpy==2.3.5` pin for a clean isolated C1
+  environment.
+
+The checked run used the existing runtime interpreter 3.12.14 and its already
+present `numpy==2.3.5`; no install or system-environment change was made. The
+copied repository `.python-version` remains `3.12.16`. The B1 generator, copy
+formula, and analytic-reference formulas are standard-library-only, but the
+`temporal_review.baselines` module imports numpy for the optical-flow method
+and raises an explicit dependency error rather than switching algorithms if it
+is missing.
+
+```text
+python -B -m unittest tests.test_baselines -v
+python -B -m unittest tests.test_synthetic -v
+python -B -m temporal_review.synthetic --split dev --limit 2
+python -B tools/c1_validate.py --output <new-C1-evidence-directory> --dev-limit 4
+```
+
+The checked C1 evidence run used `--dev-limit 4` and wrote only a new
+`C1-v1-evidence` directory. It produced 7 samples and 380 per-step rows:
+fixed SYN-01, dev SYN-01 groups `g000000..g000003`, and the fixed SYN-02 pair,
+each at contexts `T=2` and `T=10`. The C1 tests (14) and B1 generator tests
+(25) passed. The remaining 166 retained A/B tests and the retained B6 audit
+were not rerun in the C1 round.
+
+### C1 evidence and limitations
+
+The C1 evidence directory contains:
+
+- `c1_baselines_per_step.csv` — per-sample, per-method, per-context,
+  per-prediction-step rows with mechanism, suite, split, group/sample/source
+  IDs, method class, pixel-only flag, extra-info flag, context length,
+  prediction step, target frame ID, MSE, MAE, per-step pixel equality (`exact_match_target`), source/target/
+  last-two/prediction hashes, and the frozen method/sample parameters.
+The prediction hash covers all ten steps. Sequence equality requires all ten flags.
+- `c1_validation_metadata.json` — environment, commands, sample metadata,
+  flow diagnostics, ambiguity/static/boundary/known-field checks, limitations,
+  and explicit `not_a4_record`, no-training, no-formal-test, no-pilot_check,
+  no-perturbation and no-run_id flags.
+- `c1_summary.md` — scope, contracts, descriptive pixel-only means, separated
+  analytic-reference checks, flow diagnostics, and limitations.
+- test and generator-smoke logs from the checked run.
+
+The C1 run records the SYN-02 fixed pair's identical last-two-frame
+ambiguity: both two-frame methods produce identical predictions for two members
+with different targets. It also records an honest flow failure on a dev
+SYN-01 fixture with true displacement +2 where Horn-Schunck's object-mean
+estimate is far below +2. These are engineering observations, not a ranking.
+The linear reference is reported separately from the pixel-only methods and is
+not compared in a general baseline ranking. No formal-test performance, model
+training, GPU work, perturbation, or paper result is claimed.
+
 ## Tests
 
 `python -B -m unittest discover -s tests -v` runs the retained A3/A4 tests
 (72 tests), the retained B1-v2 tests (25 tests), the B2 tests (28 tests), the
 B5 tests (19 tests), the B3 tests (29 tests), and the B4 tests (18 tests), for
-`191` total tests. The suite uses standard-library
+`191` total tests. C1 adds 15 tests in `tests/test_baselines.py`; they require
+numpy and are not part of the 191-test standard-library A/B count. Without numpy,
+the documented discovery command skips the C1 module and direct C1 test
+execution fails with a missing dependency. With numpy available, `tests` discovery includes them in addition to the 191 retained A/B
+tests. The C1 review ran `tests.test_baselines` (15 tests) and the
+dependent `tests.test_synthetic` B1 generator suite (25 tests); it did not
+rerun the remaining 166 retained A/B tests or the B6 audit. The checked C1 run
+used the existing runtime `numpy==2.3.5`; no package or system-environment
+change was made. The retained suite uses standard-library
 temporary directories,
 checks CLI exit codes and stdout through subprocesses, exercises Unicode and
 space-containing paths, covers the complete A4 main comparison (three samples,
@@ -1800,6 +2006,21 @@ target-A4 tampering rejection. The default test command runs without
 `imageio-ffmpeg`; the real isolated decoder was measured separately at
 `imageio-ffmpeg==0.8.2` with FFmpeg `9.0.2` on the four B4-v1 raw videos.
 
+The C1 tests (15 tests, `tests/test_baselines.py`) require numpy. They cover
+pixel-exact last-frame copy with independent per-step MSE/MAE recomputation,
+fixed and dev SYN-01 analytic-reference pixel equality, final-two-frame-only
+behavior, first-eight-frame and context-length invariance, target-label
+independence, the fixed SYN-02 pair's identical last-two-frame ambiguity,
+two-plus-one batch tails, row-order/batch invariance, input immutability,
+target shape validation, known right/left/up/down and two-step flow-field
+sampling, Horn-Schunck sign checks for right and left B1 motion, zero flow on
+constant frames, replicate boundary behavior for large flow, output contract
+and frozen parameters, and rejection of NaN/infinite/out-of-range/wrong-shape
+history and target inputs. The per-step equality test checks a return to the origin at step 7.
+These are 15 new tests in addition to the 191
+retained A/B tests; the C1 round ran the 25-test B1 dependency suite named in
+the C1 evidence but did not rerun the other 166 retained A/B tests.
+
 Out of scope for A4: model implementation, perturbation generation, metric or
 statistical computation, GPU configuration, the formal test set, GitHub
 uploads, and later stages.
@@ -1821,3 +2042,11 @@ statistical evaluation, paper figures, network downloads, and later B stages
 beyond the E1 synthetic calibration. The B1-v2 and B2-v1 generators and their
 results remain frozen. Fixed examples and these tests are engineering
 validation, not model results.
+
+Out of scope for C1: C2/C3, model training, GPU work, formal test or
+pilot_check evaluation, downloads, model evaluation, changes to B1/B2/B3/B4/B5/
+B6 generators or evidence protocols, A4 run_id/training/perturbation/formal
+metric records, pure-pixel generalization of the appearance-dependent SYN-01
+analytic reference, and any claim that Horn-Schunck must beat last-frame copy.
+The C1 tests and validation are synthetic-fixture engineering evidence, not a
+paper result.
