@@ -3258,3 +3258,28 @@ The trainer rechecks the optimizer settings after loading state and reports
 failure counts for the affected window. Four additional offline tests cover
 these cases. A physical GPU smoke run is still required to verify placement
 on the target machine.
+
+## Frozen-weight motion diagnosis (C4c-D1)
+
+Run the diagnostic from the project root with a local copy of the original
+1500-step result archive. Keep its original filename. The diagnostic checks
+the archive digest and the training code at commit f6e9b45. It reports any
+text files that match only after line-ending conversion. The two configuration
+files retain byte-level checks. Run the diagnostic at this revision if later
+changes to the training code cause a mismatch.
+
+```text
+python -B -m unittest tests.test_c4c_diagnose -v
+python -B tools/c4c_diagnose.py --result-zip "<result-directory>/c4c-1500-20261218-201037-1602.zip" --output-dir "<new-directory>"
+```
+
+Optional independent references are supplied with --expected-recomputed
+and --expected-checks. The latter compares G and the 5% screening threshold
+for both mechanisms. The diagnostic writes per-sample and per-step tables,
+model digests, a gradient breakdown, summary.json and diagnosis.md.
+A changed pixel differs from the final observed frame by more than 1e-6.
+The mask is used only for offline analysis. Error shares over pooled pixels
+and means of group-level shares have different denominators. The gradient
+comparison covers only the first eight training groups per mechanism at
+the saved best weights and at local initialization. The local initialization
+can differ from the original GPU initialization.
