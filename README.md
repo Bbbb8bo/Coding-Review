@@ -1643,6 +1643,41 @@ recorded acquisition archive digest is used. No network, Git, model, training,
 GPU, B6, or formal evaluation is used. B4 v2 remains limited to the acquired boxing d1
 train/dev material.
 
+## B6 offline split and coverage audit
+
+Run from the repository root after preparing the B3 and B4 engineering
+samples above. Use the Python environment with the KTH decoder installed.
+The raw root contains `moving_mnist/` and `kth/`. The two evidence roots
+each contain `data/derived/split.jsonl` and `sequences/`. Retain the
+acquisition records and the original KTH archive. Use a new output directory.
+
+```powershell
+$env:B6_RAW_ROOT = '<absolute raw root>'
+$env:B6_MOVING_EVIDENCE = '<absolute Moving MNIST evidence root>'
+$env:B6_KTH_EVIDENCE = '<absolute KTH evidence root>'
+$python = (Get-Command python).Source
+& $python -B -m unittest discover -s tools/split_audit -p test_audit_splits.py -v
+& $python -B tools/split_audit/audit_splits.py `
+  --code-root (Get-Location).Path --raw-root $env:B6_RAW_ROOT `
+  --moving-mnist-evidence $env:B6_MOVING_EVIDENCE `
+  --kth-evidence $env:B6_KTH_EVIDENCE `
+  --output '<new audit directory>' --verify-python $python
+```
+
+The test command runs 17 fixture tests without data. Setting all three
+variables also runs five report integration tests. Those tests simulate
+verifier responses. Run the audit command for both real upstream checks.
+The audit runs offline, records verifier status, and writes coverage,
+sample indexes, and intersections. A failed required check returns nonzero.
+Read `audit_report.json` and `audit_summary.md` before using the tables.
+
+The reference scope is eight generated videos per split for Moving MNIST
+and four KTH boxing d1 sources (people 11, 12, 19 and 20). The audit
+distinguishes recorded file metadata from verified contents. It leaves
+official test contents unchecked. A pass covers these engineering samples
+only. Expanded training and development lists require a new audit against
+their own expected source sets and window counts.
+
 ## Tests
 
 `python -B -m unittest discover -s tests -v` runs the retained A3/A4 tests
@@ -1778,8 +1813,8 @@ perturbation or metric code, formal KTH evaluation, decoding/extracting or
 evaluating sealed test subjects, using an alternative KTH partition, TLS
 verification bypasses, unverified dataset substitutes, committing KTH data or
 environments to the code tree, and later stages. The B4 engineering windows
-remain a derived protocol; B6 must independently recheck the statistical
-boundaries and coverage.
+remain a derived protocol. The B6 audit checks the selected sample boundaries
+and reports the gaps in coverage.
 
 Out of scope for B5: training, GPU work, real/formal data, model implementation,
 statistical evaluation, paper figures, network downloads, and later B stages
