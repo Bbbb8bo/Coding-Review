@@ -52,7 +52,14 @@ real models to a history-only adapter, reproduces C2 training-reference
 scores, and drives real-model SYN-01 dev predictions through the accepted C3
 checked path. It does not train, update parameters, use GPU, access real data,
 build a pilot_check, perform formal evaluation or start the C4 1500-step
-pilot.
+pilot. C4b-1 v2 is a targeted offline repair of that preparation: it adds
+execution-entry plan and frozen-generator source/pixel verification,
+post-optimizer finite-state checks, physical-batch-chunked warmup and
+validation, separate training/whole-process peaks, and a corrected
+per-condition segment budget. It still does not run the 50-step
+calibration, use a GPU, use real data or run the 1500/3000-step pilot; it
+does not change the C2 trainer, C3 scoring or C4a history adapter, and it
+does not rerun old C4a weights in this v2 round.
 
 C1 uses only fixed and dev B1 synthetic fixtures. Its two-frame methods receive
 only history pixels. The SYN-01 analytic reference additionally uses the known
@@ -125,7 +132,10 @@ not claim that GPU training or a paper has been reproduced.
   retested with the same runtime and NumPy only; no package was installed.
   C4a uses the existing C2-v1-env (Python 3.13.9, Torch 2.6.0+cu124, NumPy
   2.3.5) with CPU-only, single-thread inference; it installs nothing and reads
-  reviewed checkpoints through explicit command-line paths.
+  reviewed checkpoints through explicit command-line paths. C4b-1 reuses the
+  same C2-v1-env CPU runtime and NumPy; it installs nothing and masks CUDA in
+  the recorded CPU regression. Its future GPU mode is explicit and must not
+  fall back to CPU.
 - Real KTH AVI decoding and explicit KTH HTTPS fetching use the optional
   isolated dependencies in `requirements-kth.txt`:
   `imageio-ffmpeg==0.8.2` (bundled FFmpeg `9.0.2-essentials_build`) and
@@ -2804,3 +2814,169 @@ The CLI exits with an error on inconsistent references, invalid manifest
 checks, unexpected negative-test results, or a failed D identity check.
 Without NumPy or Torch, standard-library test discovery skips the adapter
 suite. Set both checkpoint environment variables before running the suite.
+
+## C4b-1 v2 offline repair for single-GPU 50-step calibration
+
+C4b-1 v2 is code and CPU regression only. It does not start the 50-step
+calibration, use a GPU, access real data, run the 1500/3000-step pilot, build
+a pilot_check, use the network or execute Git. It is a preparation result and
+still needs a separate, later single-card measurement and signoff.
+
+### Files and preservation
+
+The 50-file C4b-1 v1 baseline is preserved; only four files are changed:
+
+- `temporal_review/c4b_calibration.py`
+- `tests/test_c4b_calibration.py`
+- `tools/c4b_calibrate.py` (CLI compatibility only where needed)
+- `README.md`
+
+B5's `temporal_review/calibration.py` and `tests/test_calibration.py` keep
+their existing names and are not overwritten. The new C4b code remains
+`temporal_review/c4b_calibration.py` and
+`tests/test_c4b_calibration.py`. The C2 trainer, C2 model/loss, B1/B2
+generators, C3 scoring, C4a adapter and frozen protocol are unchanged. No
+C4a old-weight test, B6 run, C2 training or 80-step run was executed in this
+v2 round; the CPU evidence in this round is the C4b v2 suite, dry-run and one-
+update CPU smoke. The v1 run remains byte-preserved separately.
+
+### Execution-entry preflight
+
+`run_calibration` now performs a mandatory preflight before any optimizer
+update, model construction or condition directory can run:
+
+- Exactly four conditions: SYN-01 and SYN-03, each with T=2 and T=10. Names
+  must be unique and match their mechanism/window identity; empty conditions,
+  missing windows, duplicate identities and malformed names fail.
+- Mode, explicit device, seed 2024, effective batch 8, physical batch, update
+  cap (cpu-smoke exactly 1, gpu-calibrate at most 50), per-condition physical
+  batch and plan/condition fields must agree.
+- Batch count, sequential update indices, batch id uniqueness, sample counts,
+  no repeats within a batch, actual `sample_order`, paired T2/T10 sample order,
+  paired target digests and paired metadata must match. A one-window reorder
+  with a recomputed digest or a single-window physical-batch change is rejected.
+- The frozen B1/B2 train generators are regenerated. Every sample must match
+  mechanism, train split, group, sample and source identity; origin must be 9,
+  target ids 10..19, history must be 0..9 or 8..9, and dtype, shape, range,
+  all history/target pixels and the complete 20-frame sequence must match.
+  Source and target SHA-256 values are recomputed from little-endian contiguous
+  float32 pixels, and actual batch target digests are recomputed from target
+  pixels rather than read from stored strings.
+- A source validation is outside the per-step training timing and happens only
+  in the preflight, not once per update.
+
+A preflight failure performs zero updates, writes an independent
+`preflight_failure.json` plus the failed run summary, does not create condition
+directories or model/state files, and does not overwrite an existing output
+directory. Failure records include config, attempted/completed updates, stage,
+field, reason and recommendation.
+
+### Post-update and validation finiteness
+
+Every `optimizer.step` is followed by checks of all model parameters and all
+floating optimizer-state tensors. This happens even with `--no-validation`;
+the last update is checked too. Validation separately checks every prediction
+and chunk loss, and the weighted validation loss. An invalid update is never
+counted as a completed update: failure records distinguish `attempted_updates`
+from `completed_updates`. A failed condition stops the run before the next
+condition and is never saved as a successful calibration state. JSON files use
+standard JSON with non-finite values represented by error descriptions, and
+CPU `tracemalloc` cleanup runs on all exception paths.
+
+The CPU tests include a simulated optimizer last-step parameter NaN, optimizer
+state NaN, validation-only NaN, simulated OOM, a multi-step internal OOM with
+one completed update, and a no-validation post-step NaN case.
+
+### Physical-batch limits, warmup, validation and peaks
+
+Every training, warmup and validation forward respects `physical_batch`.
+Effective batch 8 with physical batch 3 is processed as 3+3+2 in all three
+phases. One warmup pass is defined as one complete effective batch (8 samples,
+chunked, no optimizer update); the result records effective-batch passes,
+forward calls, actual samples, chunks and seconds. Validation uses one fixed
+train batch, split into physical chunks and weighted by sample count; it is a
+calibration proxy, not a full dev validation or selection result.
+
+Each update records loss, finite gradient norm, physical chunk sizes,
+data-prep/transfer/update/synchronization seconds, and first/stable update
+times. Training-segment memory is read after the final update and
+synchronization. Whole-process memory is read after the last enabled stage
+(validation and/or save) and synchronization, and covers warmup, updates,
+validation and save.
+CPU GPU-memory fields stay blank; CPU tracemalloc is separate. Simulated-device
+tests record actual memory-read and forward-size call order with validation
+and save enabled/disabled, not only synchronization count. Physical batches 1
+and 3 are tested with no full 8-sample forward in the calibration path, and
+the validation proxy is compared with an independent same-weight full-batch
+reference.
+
+### Corrected budget
+
+The frozen extension rule is: if either window's last-300-step dev MSE relative
+decrease exceeds 5%, with a denominator floor of 1e-12, both windows extend
+from 1500 to 3000 updates. It is documentation/formula only and implements no
+pilot decision.
+
+Each 1500-update segment costs
+`1500*t_update + 10*t_validation + 10*t_save` per condition. Validation and
+save are itemized inside that segment and are not added a second time. Four
+start segments total 6080, six with SYN-02 additions total 9120, and six plus
+one extended pair (two incremental segments) total 12160 at virtual unit
+times. Rate fields are per condition and window; SYN-02 remains unmeasured and
+null. The 50-step calibration updates, warmup, one-train-batch validation
+proxy and calibration-state save are separate terms counted once, not full dev
+validation costs. No rental price, hardware price or CPU timing is substituted
+for GPU time.
+
+### CPU regression results
+
+Environment: C2-v1-env, Python 3.13.9, Torch 2.6.0+cu124, NumPy 2.3.5, CPU
+single thread, `CUDA_VISIBLE_DEVICES=-1`. No GPU, rent, 50-step calibration,
+1500/3000-step pilot, network, Git, real data, B6, C2 training or C4a old-weight
+test was run.
+
+- `tests.test_c4b_calibration`: 37 passed, 0 skipped, 0 failed.
+- Full dry-run: four paired conditions, 50 planned updates and 400 planned
+  samples per condition, physical batch 8; no weights.
+- CPU smoke: effective batch 8, physical batch 3 (3+3+2), one update per
+  condition; all four conditions completed. GPU metrics remained null.
+- v1/v2 comparison used the same sample order, initial digest, training loss,
+  gradient norm and final digest for all four conditions. The maximum
+  validation-proxy difference was 9.31e-9, caused solely by v1's one 8-sample
+  validation forward versus v2's 3+3+2 weighted reduction.
+- The counterexample/call-trace probe shows preflight failures for empty,
+  physical-mismatch, unpaired, target-pixel, frame-shift, history-future and
+  origin mutations; no model forward occurs. The normal trace shows warmup
+  3+3+2, training 3+3+2, training peak read, validation 3+3+2 and the later
+  whole-process peak read. The no-validation trace omits validation forwards.
+
+### Retained C4a diagnostic motivation
+
+C4a's accepted SYN-01 dev engineering check found full-image MSE 0.02284416
+(T=2) and 0.00256298 (T=10), against 0.00201523 all-black. Its post-hoc first
+two-step MSE was 0.10543296/0.00256340 and steps 3–10 were
+0.00219696/0.00256287. S was about 1.13e-9, G about 0.02028118 and D about
+-0.02028118. These remain C4a diagnostics only, not a threshold, primary-metric
+change, sample reselection or motion-learning claim. C4b-1 v2 keeps the full
+ten-step MSE and does not delete first-two-step predictions.
+
+### Integration checks
+
+The integrated preflight rebuilds the batch IDs and ordered sample IDs from
+seed 2024 and the verified training samples. It rejects coordinated changes
+to both windows even when their target digests have been recomputed.
+The budget calculator rejects a second extension of the same mechanism.
+The two additional regression tests supplement the 37 delivery tests above.
+
+### Future command
+
+After separate authorization and device selection, the future command remains:
+
+```powershell
+python -B tools/c4b_calibrate.py --mode gpu-calibrate --device cuda `
+  --output '<new-calibration-evidence-directory>' `
+  --train-group-limit 8 --physical-batch 8 --max-updates 50
+```
+
+That command was not run. Real GPU timing, GPU peak allocated/reserved memory,
+CUDA RNG behavior and OOM recovery remain to be measured on the selected card.
