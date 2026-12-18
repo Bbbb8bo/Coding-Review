@@ -201,6 +201,14 @@ if torch is not None:
                     "feed the previously predicted frame into the same cell; "
                     "carry (h,c); never feed a target"
                 ),
+                "logits_interface": (
+                    "forward_with_logits returns raw output-head logits and the "
+                    "sigmoid frames from one shared recursion"
+                ),
+                "decoder_feedback": (
+                    "the next cell receives sigmoid(current logits); the graph is "
+                    "retained across all predicted steps"
+                ),
                 "history_lengths": list(HISTORY_LENGTHS),
                 "horizon": self.horizon,
                 "preserves_spatial_size": True,
@@ -213,7 +221,15 @@ if torch is not None:
         def parameter_count(self) -> int:
             return sum(parameter.numel() for parameter in self.parameters())
 
-        def forward(self, history: Any, *, horizon: int | None = None) -> Any:
+        def forward_with_logits(self, history: Any, *, horizon: int | None = None) -> tuple[Any, Any]:
+            """Return raw logits and sigmoid frames from one recursive pass.
+
+            The first logits come from the output head applied to the final
+            encoder hidden state.  Every later step feeds the previous
+            ``sigmoid(logits)`` frame back into the same cell.  The sigmoid is
+            applied exactly once per step and no target is used.
+            """
+
             _validate_history(history)
             requested_horizon = self.horizon if horizon is None else horizon
             if requested_horizon != HORIZON:
@@ -224,15 +240,27 @@ if torch is not None:
             h, c = self.cell.init_state(batch, height, width, device=device, dtype=dtype)
             for step in range(steps):
                 h, c = self.cell(history[:, step], (h, c))
-            prediction = torch.sigmoid(self.output_head(h))
+            logits = self.output_head(h)
+            prediction = torch.sigmoid(logits)
+            logits_outputs = [logits]
             outputs = [prediction]
             for _ in range(1, requested_horizon):
                 h, c = self.cell(prediction, (h, c))
-                prediction = torch.sigmoid(self.output_head(h))
+                logits = self.output_head(h)
+                prediction = torch.sigmoid(logits)
+                logits_outputs.append(logits)
                 outputs.append(prediction)
+            logits_output = torch.stack(logits_outputs, dim=1)
             output = torch.stack(outputs, dim=1)
-            if output.shape != (batch, HORIZON, self.output_channels, IMAGE_SIZE, IMAGE_SIZE):
+            expected = (batch, HORIZON, self.output_channels, IMAGE_SIZE, IMAGE_SIZE)
+            if logits_output.shape != expected or output.shape != expected:
                 raise ConvLSTMError("output", "internal ConvLSTM output shape mismatch")
+            return logits_output, output
+
+        def forward(self, history: Any, *, horizon: int | None = None) -> Any:
+            """Original interface: return only the ten sigmoid prediction frames."""
+
+            _, output = self.forward_with_logits(history, horizon=horizon)
             return output
 
 else:  # pragma: no cover - exercised in the no-torch env

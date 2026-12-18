@@ -3,6 +3,8 @@
 Default mode is dry-run. ``cpu-smoke`` uses a separate fixture plan and CPU;
 ``gpu-smoke`` is the explicit CUDA fixture and fails if CUDA is unavailable;
 ``pilot-train`` requires an explicit CUDA device and never falls back to CPU.
+``--train-loss`` defaults to the legacy mse (v1.0); explicit bce_logits selects
+the v1.1 training objective.  The data plan does not depend on this choice.
 No command here accesses pilot_check or formal-test data.
 """
 
@@ -21,6 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from temporal_review import pilot_data
+from temporal_review import pilot_loss
 from temporal_review import pilot_training
 
 
@@ -45,11 +48,12 @@ def _select_mechanisms(value: str, mode: str) -> list[str]:
     return [value]
 
 
-def _dry_run(mechanisms: list[str], output: Path, physical_batch: int) -> dict:
+def _dry_run(mechanisms: list[str], output: Path, physical_batch: int, train_loss: str) -> dict:
     if output.exists():
         raise ValueError(f"refusing to overwrite {output}")
     if physical_batch < 1 or physical_batch > 8:
         raise ValueError("--physical-batch must be in 1..8")
+    protocol_version = pilot_loss.protocol_version(train_loss)
     output.mkdir(parents=True)
     summaries = []
     plan_dir = output / "plans"
@@ -88,6 +92,8 @@ def _dry_run(mechanisms: list[str], output: Path, physical_batch: int) -> dict:
         "schema": "c4b3-pilot-dry-run-v1",
         "mode": "dry-run",
         "record_type": "pilot_plan",
+        "requested_train_loss": train_loss,
+        "requested_protocol_version": protocol_version,
         "training_performed": False,
         "weights_created": False,
         "accesses_pilot_check": False,
@@ -95,6 +101,8 @@ def _dry_run(mechanisms: list[str], output: Path, physical_batch: int) -> dict:
         "environment": pilot_data.environment_info(),
         "physical_batch_requested_for_training": physical_batch,
         "real_config": {
+            "train_loss": train_loss,
+            "protocol_version": protocol_version,
             "train_groups_per_mechanism": pilot_data.TRAIN_GROUPS,
             "dev_groups_per_mechanism": pilot_data.DEV_GROUPS,
             "train_base_seed": pilot_data.TRAIN_BASE_SEED,
@@ -114,7 +122,7 @@ def _run(args: argparse.Namespace) -> dict:
         mechanisms = _select_mechanisms(args.mechanism, mode)
         if args.resume_dir or args.extend:
             raise ValueError("--resume-dir/--extend are not valid for dry-run")
-        return _dry_run(mechanisms, Path(args.output), args.physical_batch)
+        return _dry_run(mechanisms, Path(args.output), args.physical_batch, args.train_loss)
     if mode == "cpu-smoke":
         if args.mechanism != "SYN-01":
             raise ValueError("cpu-smoke is restricted to SYN-01 two-window one-update smoke")
@@ -138,6 +146,7 @@ def _run(args: argparse.Namespace) -> dict:
             device="cpu",
             destination=1,
             smoke_kind="cpu",
+            train_loss=args.train_loss,
         )
         return pilot_training.run_pilot(plan, config, args.output)
     if mode == "gpu-smoke":
@@ -165,6 +174,7 @@ def _run(args: argparse.Namespace) -> dict:
             device="cuda",
             destination=1,
             smoke_kind="gpu",
+            train_loss=args.train_loss,
         )
         return pilot_training.run_pilot(plan, config, args.output)
     if mode == "pilot-train":
@@ -198,6 +208,7 @@ def _run(args: argparse.Namespace) -> dict:
             device="cuda",
             destination=3000 if args.resume_dir else 1500,
             smoke_kind="pilot",
+            train_loss=args.train_loss,
         )
         return pilot_training.run_pilot(
             plan,
@@ -230,6 +241,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", choices=("cpu", "cuda"), default=None)
     parser.add_argument("--output", required=True)
     parser.add_argument("--physical-batch", type=int, default=8)
+    parser.add_argument(
+        "--train-loss",
+        choices=pilot_loss.TRAIN_LOSSES,
+        default="mse",
+        help="training objective: mse (v1.0) or bce_logits (v1.1); dry-run plans are loss-independent",
+    )
     parser.add_argument("--resume-dir", default=None)
     parser.add_argument("--extend", action="store_true")
     return parser
@@ -261,6 +278,8 @@ def main(argv: list[str] | None = None) -> int:
                     "output": str(Path(args.output)),
                     "mechanisms": [item["mechanism"] for item in result["mechanisms"]],
                     "training_performed": False,
+                    "train_loss": args.train_loss,
+                    "protocol_version": pilot_loss.protocol_version(args.train_loss),
                 },
                 ensure_ascii=False,
                 sort_keys=True,
@@ -276,6 +295,8 @@ def main(argv: list[str] | None = None) -> int:
                     "status": result.get("status"),
                     "mechanism": result.get("mechanism"),
                     "target_updates": result.get("target_updates"),
+                    "train_loss": result.get("train_loss"),
+                    "protocol_version": result.get("protocol_version"),
                 },
                 ensure_ascii=False,
                 sort_keys=True,

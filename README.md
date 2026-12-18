@@ -3283,3 +3283,50 @@ and means of group-level shares have different denominators. The gradient
 comparison covers only the first eight training groups per mechanism at
 the saved best weights and at local initialization. The local initialization
 can differ from the original GPU initialization.
+
+## Paired pilot training with MSE or BCE
+
+Use `--train-loss mse` (default, v1.0) or `--train-loss bce_logits` (v1.1).
+Both objectives use the same sample plan, initialization, optimizer and
+ten-step rollout. The output head produces logits once per step. The next
+step receives the sigmoid frame with gradients retained. BCE uses continuous
+float32 grayscale targets in [0, 1] and a mean over all samples, forecast
+steps and pixels. With physical batches of 3, 3 and 2, the three means are
+weighted by 3/8, 3/8 and 2/8 before a single AdamW step.
+
+Use a fresh output path per run. The following CPU commands test both
+contexts on the SYN-01 fixture. Run these from the repository root with the
+training environment installed.
+
+```bash
+python -B -m unittest tests.test_pilot_bce tests.test_pilot_training -v
+python -B tools/c4b_pilot.py --mode cpu-smoke --device cpu --mechanism SYN-01 --physical-batch 3 --output runs/smoke/mse
+python -B tools/c4b_pilot.py --mode cpu-smoke --device cpu --mechanism SYN-01 --physical-batch 3 --train-loss bce_logits --output runs/smoke/bce
+```
+
+For a separate CUDA fixture use the following command on a CUDA host.
+
+```bash
+python -B tools/c4b_pilot.py --mode gpu-smoke --device cuda --mechanism SYN-01 --physical-batch 8 --train-loss bce_logits --output runs/smoke/bce-gpu
+```
+
+For paired development runs, first verify that the plans, initial parameter
+digests, first sample IDs and target digests match the MSE controls on the
+same platform. Then use the pilot commands above with explicit
+`--train-loss bce_logits` and separate output directories. Use the same loss
+flag when extending from a verified source run. Fixture outputs cannot serve
+as pilot checkpoints.
+
+Training logs record the objective as `loss` and the sigmoid-frame MSE from
+the same forward pass as `train_mse`. Compare models on full ten-step dev MSE.
+Raw BCE and MSE objectives have different scales. Best selection and the
+strict 5% paired extension rule both use dev MSE.
+
+Recovery checks the run, windows, training records, latest checkpoint and
+best checkpoint for consistent loss identities. A legacy MSE history retains
+its original records. Its prefix metadata includes the source checkpoint
+digest, window, mechanism, length and a digest of the records. Later records
+require the current fields. Unmarked mixed histories are rejected. Resume
+those runs from the original legacy MSE source. BCE always starts from a
+fresh initialization or a matching BCE latest checkpoint. The frozen D1
+diagnostic remains specific to its original run.

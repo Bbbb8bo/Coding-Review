@@ -30,6 +30,7 @@ import torch.nn.functional as F
 
 from temporal_review import evaluation
 from temporal_review import pilot_data
+from temporal_review import pilot_loss
 from temporal_review.c4b_calibration import (
     CalibrationError,
     DeviceRuntime,
@@ -62,6 +63,8 @@ REAL_DEV_GROUPS = 128
 REAL_TRAIN_BASE_SEED = 1101
 REAL_DEV_BASE_SEED = 1102
 VALID_SMOKE_KINDS = ("fixture", "cpu", "gpu", "pilot")
+LEGACY_HISTORY_PREFIX_SCHEMA = "c4c-bce-legacy-mse-prefix-v1"
+LEGACY_HISTORY_PREFIX_FORMAT = "v1.0-mse"
 
 
 class PilotTrainingError(RuntimeError):
@@ -86,9 +89,19 @@ class PilotTrainingConfig:
     device: str = "cpu"
     destination: int = 1500
     smoke_kind: str | None = None
+    train_loss: str = "mse"
+
+    @property
+    def protocol_version(self) -> str:
+        try:
+            return pilot_loss.protocol_version(self.train_loss)
+        except Exception:
+            return "invalid"
 
     def as_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        payload = asdict(self)
+        payload["protocol_version"] = self.protocol_version
+        return payload
 
 
 def _atomic_json(path: Path, payload: Mapping[str, Any]) -> None:
@@ -555,6 +568,391 @@ def _check_optimizer_state_devices(optimizer: Any, target: torch.device) -> None
                 )
 
 
+def _loss_identity_from_config(config: Mapping[str, Any], *, label: str) -> tuple[str, str] | None:
+    has_loss = "train_loss" in config
+    has_protocol = "protocol_version" in config
+    if not has_loss and not has_protocol:
+        return None
+    if not has_loss or not has_protocol:
+        raise PilotTrainingError("loss_identity", f"{label} has only one of train_loss/protocol_version", stage="resume")
+    try:
+        train_loss = pilot_loss.validate_train_loss(config.get("train_loss"))
+    except Exception as error:
+        raise PilotTrainingError("train_loss", f"{label}: {error}", stage="resume") from error
+    expected_protocol = pilot_loss.protocol_version(train_loss)
+    if config.get("protocol_version") != expected_protocol:
+        raise PilotTrainingError(
+            "protocol_version",
+            f"{label} protocol_version={config.get('protocol_version')!r} does not match {train_loss!r}",
+            stage="resume",
+        )
+    return train_loss, expected_protocol
+
+
+def _loss_identity_from_top(record: Mapping[str, Any], *, label: str) -> tuple[str, str] | None:
+    has_loss = "train_loss" in record
+    has_protocol = "protocol_version" in record
+    if not has_loss and not has_protocol:
+        return None
+    if not has_loss or not has_protocol:
+        raise PilotTrainingError("loss_identity", f"{label} has only one of train_loss/protocol_version", stage="resume")
+    try:
+        train_loss = pilot_loss.validate_train_loss(record.get("train_loss"))
+    except Exception as error:
+        raise PilotTrainingError("train_loss", f"{label}: {error}", stage="resume") from error
+    expected_protocol = pilot_loss.protocol_version(train_loss)
+    if record.get("protocol_version") != expected_protocol:
+        raise PilotTrainingError(
+            "protocol_version",
+            f"{label} protocol_version={record.get('protocol_version')!r} does not match {train_loss!r}",
+            stage="resume",
+        )
+    return train_loss, expected_protocol
+
+
+def _checkpoint_loss_identity(payload: Mapping[str, Any], *, label: str) -> tuple[str, str] | None:
+    """Resolve a checkpoint's loss identity, allowing only legacy v1.0 MSE.
+
+    The presence of loss fields in identity or at the checkpoint top level is
+    the marker of a new-format record.  A new record must also carry the same
+    fields in config.  A record with no new markers is legacy only when its
+    config is absent or explicitly v1.0 MSE.
+    """
+
+    top = _loss_identity_from_top(payload, label=f"{label} top")
+    identity = _loss_identity_from_top(payload.get("identity", {}), label=f"{label} identity")
+    config = _loss_identity_from_config(payload.get("config", {}), label=f"{label} config")
+    history_is_new = _history_has_new_loss_marker(payload.get("train_history"))
+    has_legacy_prefix = payload.get("legacy_history_prefix") is not None
+    if has_legacy_prefix:
+        prefix = payload["legacy_history_prefix"]
+        context = payload.get("identity", {})
+        for field in ("window", "mechanism"):
+            if not isinstance(prefix, Mapping) or prefix.get(field) != context.get(field):
+                raise PilotTrainingError(
+                    "legacy_history_prefix",
+                    f"{label} legacy prefix {field} disagrees with checkpoint identity",
+                    stage="extension" if label.startswith("source ") else "resume",
+                )
+    if top is None and identity is None and not history_is_new and not has_legacy_prefix:
+        if config is not None and config != ("mse", "v1.0"):
+            raise PilotTrainingError(
+                "loss_identity",
+                f"{label} legacy checkpoint config cannot carry {config!r}",
+                stage="resume",
+            )
+        return None
+    if top is None or identity is None or config is None:
+        raise PilotTrainingError(
+            "loss_identity",
+            f"{label} new-format checkpoint is missing train_loss/protocol_version in top, identity or config",
+            stage="resume",
+        )
+    if not (top == identity == config):
+        raise PilotTrainingError(
+            "loss_identity",
+            f"{label} checkpoint loss identities disagree: top={top!r}, identity={identity!r}, config={config!r}",
+            stage="resume",
+        )
+    return top
+
+
+def _run_loss_identity(manifest: Mapping[str, Any], *, label: str) -> tuple[str, str] | None:
+    top = _loss_identity_from_top(manifest, label=f"{label} top")
+    config = _loss_identity_from_config(manifest.get("config", {}), label=f"{label} config")
+    if top is None:
+        if config is not None and config != ("mse", "v1.0"):
+            raise PilotTrainingError("loss_identity", f"{label} legacy config cannot carry {config!r}", stage="extension")
+        return None
+    if config is None or top != config:
+        raise PilotTrainingError("loss_identity", f"{label} top/config loss identities disagree", stage="extension")
+    return top
+
+
+def _window_loss_identity(record: Mapping[str, Any], *, label: str) -> tuple[str, str] | None:
+    top = _loss_identity_from_top(record, label=f"{label} top")
+    config = _loss_identity_from_config(record.get("config", {}), label=f"{label} config")
+    if top is None:
+        if config is not None and config != ("mse", "v1.0"):
+            raise PilotTrainingError("loss_identity", f"{label} legacy config cannot carry {config!r}", stage="extension")
+        return config
+    if config is not None and config != top:
+        raise PilotTrainingError("loss_identity", f"{label} top/config loss identities disagree", stage="extension")
+    return top
+
+
+NEW_TRAIN_RECORD_FIELDS = (
+    "train_loss",
+    "protocol_version",
+    "loss_name",
+    "loss_definition",
+    "loss",
+    "train_mse",
+)
+NEW_TRAIN_RECORD_MARKERS = (
+    "train_loss",
+    "protocol_version",
+    "loss_name",
+    "loss_definition",
+    "train_mse",
+)
+
+
+def _train_record_loss_identity(record: Mapping[str, Any], *, label: str) -> tuple[str, str] | None:
+    return _loss_identity_from_top(record, label=label)
+
+
+def _record_has_new_loss_marker(record: Mapping[str, Any]) -> bool:
+    return any(field in record for field in NEW_TRAIN_RECORD_MARKERS)
+
+
+def _history_has_new_loss_marker(history: Any) -> bool:
+    if not isinstance(history, list):
+        return False
+    return any(
+        isinstance(record, Mapping) and _record_has_new_loss_marker(record)
+        for record in history
+    )
+
+
+def _history_records_sha256(history: Sequence[Mapping[str, Any]]) -> str:
+    payload = json.dumps(
+        list(history),
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _build_legacy_prefix(
+    history: Sequence[Mapping[str, Any]],
+    *,
+    source_checkpoint_sha256: str,
+    source_updates_done: int,
+    source_run_id: str | None,
+    mechanism: str,
+    window: str,
+) -> dict[str, Any]:
+    return {
+        "schema": LEGACY_HISTORY_PREFIX_SCHEMA,
+        "format": LEGACY_HISTORY_PREFIX_FORMAT,
+        "count": len(history),
+        "updates_done": len(history),
+        "records_sha256": _history_records_sha256(history),
+        "source_checkpoint_sha256": source_checkpoint_sha256,
+        "source_updates_done": int(source_updates_done),
+        "source_run_id": source_run_id,
+        "mechanism": mechanism,
+        "window": window,
+    }
+
+
+def _validate_legacy_prefix_metadata(
+    prefix: Any,
+    *,
+    expected_updates: int,
+    label: str,
+    stage: str,
+) -> Mapping[str, Any]:
+    if not isinstance(prefix, Mapping):
+        raise PilotTrainingError("legacy_history_prefix", f"{label} metadata must be a mapping", stage=stage)
+    if prefix.get("schema") != LEGACY_HISTORY_PREFIX_SCHEMA or prefix.get("format") != LEGACY_HISTORY_PREFIX_FORMAT:
+        raise PilotTrainingError("legacy_history_prefix", f"{label} schema/format is not the v1.0 MSE prefix", stage=stage)
+    count = prefix.get("count")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise PilotTrainingError("legacy_history_prefix", f"{label} count must be a positive integer", stage=stage)
+    if any(
+        type(prefix.get(field)) is not int or prefix[field] != count
+        for field in ("updates_done", "source_updates_done")
+    ):
+        raise PilotTrainingError("legacy_history_prefix", f"{label} count/updates metadata disagree", stage=stage)
+    if count > int(expected_updates):
+        raise PilotTrainingError("legacy_history_prefix", f"{label} prefix is longer than its history", stage=stage)
+    for field in ("records_sha256", "source_checkpoint_sha256"):
+        value = prefix.get(field)
+        if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+            raise PilotTrainingError("legacy_history_prefix", f"{label} {field} is not a SHA-256", stage=stage)
+    if prefix.get("mechanism") not in pilot_data.MECHANISMS:
+        raise PilotTrainingError("legacy_history_prefix", f"{label} mechanism is invalid", stage=stage)
+    if not isinstance(prefix.get("window"), str) or prefix.get("window") not in ("T2", "T10"):
+        raise PilotTrainingError("legacy_history_prefix", f"{label} window is invalid", stage=stage)
+    if prefix.get("source_run_id") is not None and not isinstance(prefix.get("source_run_id"), str):
+        raise PilotTrainingError("legacy_history_prefix", f"{label} source_run_id is invalid", stage=stage)
+    return prefix
+
+
+def _finite_nonnegative_number(value: Any, *, label: str, stage: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise PilotTrainingError("train_history", f"{label} must be a finite non-negative number", stage=stage)
+    number = float(value)
+    if not math.isfinite(number) or number < 0.0:
+        raise PilotTrainingError("train_history", f"{label} must be a finite non-negative number", stage=stage)
+    return number
+
+
+def _validate_train_record(
+    record: Any,
+    *,
+    expected_loss: tuple[str, str],
+    label: str,
+    stage: str,
+) -> None:
+    if not isinstance(record, Mapping):
+        raise PilotTrainingError("train_history", f"{label} must be a mapping", stage=stage)
+    for field in NEW_TRAIN_RECORD_FIELDS:
+        if field not in record:
+            raise PilotTrainingError("train_history", f"{label} is missing {field}", stage=stage)
+    try:
+        train_loss = pilot_loss.validate_train_loss(record.get("train_loss"))
+    except Exception as error:
+        raise PilotTrainingError("train_history", f"{label}: {error}", stage=stage) from error
+    expected_name, expected_protocol = expected_loss
+    if train_loss != expected_name:
+        raise PilotTrainingError(
+            "train_history",
+            f"{label} train_loss={train_loss!r} does not match checkpoint/config {expected_name!r}",
+            stage=stage,
+        )
+    if record.get("protocol_version") != expected_protocol:
+        raise PilotTrainingError(
+            "train_history",
+            f"{label} protocol_version={record.get('protocol_version')!r} does not match {expected_protocol!r}",
+            stage=stage,
+        )
+    if record.get("loss_name") != expected_name:
+        raise PilotTrainingError(
+            "train_history",
+            f"{label} loss_name={record.get('loss_name')!r} does not match {expected_name!r}",
+            stage=stage,
+        )
+    expected_definition = pilot_loss.loss_definition(expected_name)
+    if record.get("loss_definition") != expected_definition:
+        raise PilotTrainingError(
+            "train_history",
+            f"{label} loss_definition does not match {expected_name!r}",
+            stage=stage,
+        )
+    _finite_nonnegative_number(record.get("loss"), label=f"{label} loss", stage=stage)
+    _finite_nonnegative_number(record.get("train_mse"), label=f"{label} train_mse", stage=stage)
+
+
+def _validate_train_history_records(
+    history: Any,
+    *,
+    expected_updates: int,
+    expected_loss: tuple[str, str] | None,
+    label: str,
+    stage: str,
+    allow_missing_legacy: bool = False,
+    legacy_prefix: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Validate one embedded train_history against its own update count.
+
+    New-format records carry the six loss/numeric fields.  A checkpoint is
+    legacy only when its outer markers and every record are old-format; an
+    old record that already has a new marker is never downgraded.  A new-format
+    output may carry a validated v1.0-MSE prefix explicitly identified by its
+    source/range/digest; only that prefix may use old records, and every later
+    record is still checked strictly as new format.
+    """
+
+    new_format = expected_loss is not None
+    if history is None:
+        if new_format or not allow_missing_legacy:
+            raise PilotTrainingError("train_history", f"{label} is missing embedded train_history", stage=stage)
+        return []
+    if not isinstance(history, list):
+        raise PilotTrainingError("train_history", f"{label} must be a list", stage=stage)
+    if len(history) != int(expected_updates):
+        raise PilotTrainingError(
+            "train_history",
+            f"{label} has {len(history)} records, expected {expected_updates} for its updates_done",
+            stage=stage,
+        )
+    prefix_count = 0
+    if new_format and legacy_prefix is not None:
+        _validate_legacy_prefix_metadata(
+            legacy_prefix,
+            expected_updates=int(expected_updates),
+            label=f"{label} legacy prefix",
+            stage=stage,
+        )
+        if expected_loss != ("mse", "v1.0"):
+            raise PilotTrainingError(
+                "legacy_history_prefix",
+                f"{label} legacy prefix is only valid for train_loss='mse'",
+                stage=stage,
+            )
+        prefix_count = int(legacy_prefix["count"])
+        expected_records = history[:prefix_count]
+        if _history_records_sha256(expected_records) != legacy_prefix.get("records_sha256"):
+            raise PilotTrainingError(
+                "legacy_history_prefix",
+                f"{label} legacy prefix digest does not match its records",
+                stage=stage,
+            )
+    elif not new_format and legacy_prefix is not None:
+        raise PilotTrainingError("legacy_history_prefix", f"{label} legacy checkpoint cannot carry a prefix marker", stage=stage)
+    for index, record in enumerate(history, 1):
+        record_label = f"{label} record {index}"
+        if not isinstance(record, Mapping):
+            raise PilotTrainingError("train_history", f"{record_label} must be a mapping", stage=stage)
+        update = record.get("update")
+        if isinstance(update, bool) or not isinstance(update, int) or update != index:
+            raise PilotTrainingError(
+                "train_history",
+                f"{record_label} update index is {update!r}, expected {index}",
+                stage=stage,
+            )
+        if new_format and index > prefix_count:
+            _validate_train_record(record, expected_loss=expected_loss, label=record_label, stage=stage)
+        else:
+            if _record_has_new_loss_marker(record):
+                raise PilotTrainingError(
+                    "train_history",
+                    f"{record_label} is marked new-format but in the legacy prefix or legacy checkpoint",
+                    stage=stage,
+                )
+    return [dict(record) for record in history]
+
+
+def _validate_best_history_prefix(
+    best_history: Any,
+    latest_history: Any,
+    *,
+    best_update: int,
+    latest_updates: int,
+    label: str,
+    stage: str,
+) -> None:
+    if best_history is None:
+        return
+    if best_update > latest_updates:
+        raise PilotTrainingError(
+            "train_history",
+            f"{label} best update {best_update} exceeds latest updates {latest_updates}",
+            stage=stage,
+        )
+    if not isinstance(latest_history, list) or len(latest_history) != latest_updates:
+        raise PilotTrainingError("train_history", f"{label} latest history cannot cover best", stage=stage)
+    if best_history != latest_history[:best_update]:
+        raise PilotTrainingError(
+            "train_history",
+            f"{label} best embedded records do not match the same window's saved history",
+            stage=stage,
+        )
+
+
+def _configured_loss_identity(config: PilotTrainingConfig) -> tuple[str, str]:
+    try:
+        train_loss = pilot_loss.validate_train_loss(config.train_loss)
+    except Exception as error:
+        raise PilotTrainingError("train_loss", str(error), stage="plan") from error
+    return train_loss, pilot_loss.protocol_version(train_loss)
+
+
 def _checkpoint_identity(
     plan: pilot_data.PilotPlan,
     context_length: int,
@@ -564,6 +962,7 @@ def _checkpoint_identity(
     smoke_kind: str,
     record_type: str,
 ) -> dict[str, Any]:
+    loss_identity = _configured_loss_identity(config)
     return {
         "mechanism": plan.mechanism,
         "window": window_name,
@@ -576,6 +975,8 @@ def _checkpoint_identity(
         "plan_sha256": plan.plan_sha256,
         "split_sha256": plan.split_sha256,
         "schedule_sha256": plan.schedule_sha256,
+        "train_loss": loss_identity[0],
+        "protocol_version": loss_identity[1],
     }
 
 
@@ -631,6 +1032,10 @@ def _validate_config_contract(
         pilot_data.verify_plan(plan)
     except Exception as error:
         raise PilotTrainingError("plan", str(error), stage="plan") from error
+    try:
+        pilot_loss.validate_train_loss(config.train_loss)
+    except Exception as error:
+        raise PilotTrainingError("train_loss", str(error), stage="plan") from error
     if plan.mechanism not in pilot_data.MECHANISMS:
         raise PilotTrainingError("mechanism", "plan mechanism is not supported", stage="plan")
     if plan.mechanism != config.mechanism:
@@ -734,6 +1139,7 @@ class PilotWindow:
         self.batch_ids: list[str] = []
         self.batch_target_digests: list[str] = []
         self.train_history: list[dict[str, Any]] = []
+        self.legacy_history_prefix: dict[str, Any] | None = None
         self.dev_history: list[dict[str, Any]] = []
         self.best_metric: float | None = None
         self.best_update: int | None = None
@@ -787,7 +1193,7 @@ class PilotWindow:
             _check_model_optimizer_finite(self.model, self.optimizer, stage="checkpoint")
         consumed = self.schedule.consumed(self.updates_done)
         current_digest = self._model_digest()
-        return {
+        payload = {
             "schema": PILOT_CHECKPOINT_SCHEMA,
             "kind": PILOT_CHECKPOINT_KIND,
             "selector": selector,
@@ -805,6 +1211,8 @@ class PilotWindow:
             "run_id": self.run_id,
             "record_type": self.record_type,
             "smoke_kind": self.smoke_kind,
+            "train_loss": self.config.train_loss,
+            "protocol_version": self.config.protocol_version,
             "plan_sha256": self.plan.plan_sha256,
             "data_identity": _data_identity(self.plan),
             "config": self.config.as_dict(),
@@ -845,6 +1253,9 @@ class PilotWindow:
             "backend": backend_info(),
             "created_utc": _now(),
         }
+        if self.legacy_history_prefix is not None:
+            payload["legacy_history_prefix"] = copy.deepcopy(self.legacy_history_prefix)
+        return payload
 
     def _load_checkpoint(
         self,
@@ -898,6 +1309,21 @@ class PilotWindow:
                     f"current {expected_config.get(field)!r}",
                     stage="resume",
                 )
+        configured_loss = _configured_loss_identity(self.config)
+        checkpoint_loss = _checkpoint_loss_identity(payload, label="resume checkpoint")
+        if checkpoint_loss is None:
+            if configured_loss[0] != "mse":
+                raise PilotTrainingError(
+                    "loss_identity",
+                    "legacy v1.0 checkpoint can only resume with train_loss='mse'",
+                    stage="resume",
+                )
+        elif checkpoint_loss != configured_loss:
+            raise PilotTrainingError(
+                "loss_identity",
+                f"checkpoint loss {checkpoint_loss!r} does not match current {configured_loss!r}",
+                stage="resume",
+            )
         legacy_smoke = checkpoint_config.get("smoke_kind")
         if legacy_smoke is None:
             legacy_smoke = "fixture" if self.plan.fixture else "pilot"
@@ -914,6 +1340,29 @@ class PilotWindow:
         if payload.get("device", {}).get("name") != self.config.device:
             raise PilotTrainingError("device", "checkpoint device does not match target device", stage="resume")
         updates_done = int(payload["updates_done"])
+        legacy_prefix = payload.get("legacy_history_prefix")
+        _validate_train_history_records(
+            payload.get("train_history"),
+            expected_updates=updates_done,
+            expected_loss=checkpoint_loss,
+            label=f"resume {self.plan.mechanism}/{self.window_name} latest",
+            stage="resume",
+            allow_missing_legacy=False,
+            legacy_prefix=legacy_prefix if checkpoint_loss is not None else None,
+        )
+        if checkpoint_loss is None:
+            self.legacy_history_prefix = _build_legacy_prefix(
+                payload.get("train_history", []),
+                source_checkpoint_sha256=_sha256_file(source_path),
+                source_updates_done=updates_done,
+                source_run_id=payload.get("run_id"),
+                mechanism=self.plan.mechanism,
+                window=self.window_name,
+            )
+        else:
+            self.legacy_history_prefix = (
+                copy.deepcopy(legacy_prefix) if legacy_prefix is not None else None
+            )
         self.schedule.verify_consumed(
             {
                 "updates_done": updates_done,
@@ -1044,6 +1493,49 @@ class PilotWindow:
         ):
             if identity.get(field) != expected:
                 raise PilotTrainingError("best", f"historical best {field} does not match", stage="resume")
+        best_loss = _checkpoint_loss_identity(payload, label="historical best")
+        configured_loss = _configured_loss_identity(self.config)
+        if best_loss is None:
+            if configured_loss[0] != "mse":
+                raise PilotTrainingError("loss_identity", "legacy historical best can only be used with train_loss='mse'", stage="resume")
+        elif best_loss != configured_loss:
+            raise PilotTrainingError(
+                "loss_identity",
+                f"historical best loss {best_loss!r} does not match current {configured_loss!r}",
+                stage="resume",
+            )
+        best_history = payload.get("train_history")
+        best_prefix = payload.get("legacy_history_prefix")
+        _validate_train_history_records(
+            best_history,
+            expected_updates=int(update),
+            expected_loss=best_loss,
+            label=f"historical best {self.plan.mechanism}/{self.window_name}",
+            stage="resume",
+            allow_missing_legacy=True,
+            legacy_prefix=best_prefix if best_loss is not None else None,
+        )
+        if best_loss is None:
+            if best_prefix is not None:
+                raise PilotTrainingError(
+                    "legacy_history_prefix",
+                    "legacy historical best cannot carry a prefix marker",
+                    stage="resume",
+                )
+        elif best_prefix != self.legacy_history_prefix:
+            raise PilotTrainingError(
+                "legacy_history_prefix",
+                "historical best prefix source/range does not match the current latest",
+                stage="resume",
+            )
+        _validate_best_history_prefix(
+            best_history,
+            self.train_history,
+            best_update=int(update),
+            latest_updates=self.updates_done,
+            label=f"historical best {self.plan.mechanism}/{self.window_name}",
+            stage="resume",
+        )
         if payload.get("best_metric") != metric or payload.get("best_update") != update:
             raise PilotTrainingError("best", "historical best metric/update does not match metadata", stage="resume")
         if payload.get("updates_done") != update:
@@ -1164,6 +1656,8 @@ class PilotWindow:
             "fixture": self.plan.fixture,
             "smoke_kind": self.smoke_kind,
             "record_type": self.record_type,
+            "train_loss": self.config.train_loss,
+            "protocol_version": self.config.protocol_version,
             "context_length": self.context_length,
             "updates_done": self.updates_done,
             "samples_seen": self.samples_seen,
@@ -1174,6 +1668,8 @@ class PilotWindow:
             "source": copy.deepcopy(self.source),
             "created_utc": _now(),
         }
+        if self.legacy_history_prefix is not None:
+            payload["legacy_history_prefix"] = copy.deepcopy(self.legacy_history_prefix)
         _atomic_json(self.window_manifest_path, payload)
 
     def evaluate(self) -> dict[str, Any]:
@@ -1216,6 +1712,8 @@ class PilotWindow:
             "error_type": type(error).__name__,
             "reason": str(error)[:1000],
             "device": self.device.describe(),
+            "train_loss": self.config.train_loss,
+            "protocol_version": self.config.protocol_version,
             "calibration_only": False,
             "pilot": True,
         }
@@ -1360,13 +1858,26 @@ class PilotWindow:
         self.device.synchronize()
         sync_elapsed = time.perf_counter() - sync_start
         update_start = time.perf_counter()
-        loss, gradient_norm = accumulate_update(
-            self.model,
-            self.optimizer,
-            chunks,
-            effective_batch=self.config.effective_batch,
-            step=True,
-        )
+        if self.config.train_loss == "mse":
+            loss, gradient_norm = accumulate_update(
+                self.model,
+                self.optimizer,
+                chunks,
+                effective_batch=self.config.effective_batch,
+                step=True,
+            )
+            train_mse = float(loss)
+        else:
+            bce_result = pilot_loss.accumulate_bce_update(
+                self.model,
+                self.optimizer,
+                chunks,
+                effective_batch=self.config.effective_batch,
+                step=True,
+            )
+            loss = float(bce_result["loss"])
+            gradient_norm = float(bce_result["gradient_norm"])
+            train_mse = float(bce_result["train_mse"])
         update_elapsed = time.perf_counter() - update_start
         sync_start = time.perf_counter()
         self.device.synchronize()
@@ -1377,6 +1888,7 @@ class PilotWindow:
             for value in (
                 loss,
                 gradient_norm,
+                train_mse,
                 prepare_elapsed,
                 transfer_elapsed,
                 update_elapsed,
@@ -1398,6 +1910,11 @@ class PilotWindow:
             "batch_size": len(scheduled["sample_ids"]),
             "target_digest": scheduled["target_digest"],
             "loss": float(loss),
+            "loss_name": self.config.train_loss,
+            "loss_definition": pilot_loss.loss_definition(self.config.train_loss),
+            "train_loss": self.config.train_loss,
+            "protocol_version": self.config.protocol_version,
+            "train_mse": float(train_mse),
             "gradient_norm": float(gradient_norm),
             "data_prepare_seconds": prepare_elapsed,
             "transfer_seconds": transfer_elapsed,
@@ -1663,7 +2180,215 @@ def _validate_source_window(
         "dev_history": dev_history,
         "latest_payload": latest_payload,
         "best_payload": best_payload,
+        "window_manifest": window_manifest,
+        "run_window": run_window,
+        "train_history": train_history,
     }
+
+
+def _validate_source_loss_identity(
+    manifest: Mapping[str, Any],
+    *,
+    source_config: Mapping[str, Any],
+    windows: Sequence[Mapping[str, Any]],
+    config: PilotTrainingConfig,
+) -> None:
+    """Check both windows/roles/records and legacy-vs-new loss identity.
+
+    The old v1.0 checkpoints predate train_loss/protocol_version.  Their
+    identity and window/run records have no loss markers and may only be used
+    by the legacy MSE path.  A record with any new loss marker is new-format;
+    all of its copies and every train-log record must then be present and
+    agree.  This catches single-window, wrong-role, missing-field and
+    cross-loss/cross-protocol source modifications before any training.
+    """
+
+    current = _configured_loss_identity(config)
+    run_identity = _run_loss_identity(manifest, label="source run")
+    run_window_identities = []
+    window_identities = []
+    latest_identities = []
+    best_identities = []
+    for window in windows:
+        run_window_identities.append(
+            _window_loss_identity(window["run_window"], label=f"source run {window['window_name']}")
+        )
+        window_identities.append(
+            _window_loss_identity(window["window_manifest"], label=f"source window {window['window_name']}")
+        )
+        latest_identities.append(
+            _checkpoint_loss_identity(window["latest_payload"], label=f"source {window['window_name']} latest")
+        )
+        best_identities.append(
+            _checkpoint_loss_identity(window["best_payload"], label=f"source {window['window_name']} best")
+        )
+    markers = [run_identity] + run_window_identities + window_identities + latest_identities + best_identities
+    source_is_new = any(identity is not None for identity in markers)
+    if not source_is_new:
+        if current != ("mse", "v1.0"):
+            raise PilotTrainingError(
+                "loss_identity",
+                "legacy v1.0 source can only extend with train_loss='mse' and protocol_version='v1.0'",
+                stage="extension",
+            )
+        for window in windows:
+            label = window["window_name"]
+            latest_history = window["latest_payload"].get("train_history")
+            best_history = window["best_payload"].get("train_history")
+            _validate_train_history_records(
+                latest_history,
+                expected_updates=INITIAL_TARGET_UPDATES,
+                expected_loss=None,
+                label=f"source {label} latest",
+                stage="extension",
+                allow_missing_legacy=False,
+            )
+            best_update = int(window["best_payload"].get("updates_done"))
+            _validate_train_history_records(
+                best_history,
+                expected_updates=best_update,
+                expected_loss=None,
+                label=f"source {label} best",
+                stage="extension",
+                allow_missing_legacy=True,
+            )
+            _validate_best_history_prefix(
+                best_history,
+                latest_history,
+                best_update=best_update,
+                latest_updates=INITIAL_TARGET_UPDATES,
+                label=f"source {label}",
+                stage="extension",
+            )
+        if len(windows) != 2:
+            raise PilotTrainingError("loss_identity", "source must contain exactly two windows", stage="extension")
+        return
+    if run_identity is None:
+        raise PilotTrainingError("loss_identity", "new-format source run is missing train_loss/protocol_version", stage="extension")
+    if current != run_identity:
+        raise PilotTrainingError(
+            "loss_identity",
+            f"source loss {run_identity!r} does not match current {current!r}",
+            stage="extension",
+        )
+    for window, run_window_identity, window_identity, latest_identity, best_identity in zip(
+        windows,
+        run_window_identities,
+        window_identities,
+        latest_identities,
+        best_identities,
+    ):
+        label = window["window_name"]
+        for name, identity in (
+            ("run window", run_window_identity),
+            ("window manifest", window_identity),
+            ("latest checkpoint", latest_identity),
+        ):
+            if identity is None:
+                raise PilotTrainingError("loss_identity", f"new-format source {label} {name} is missing loss identity", stage="extension")
+            if identity != run_identity:
+                raise PilotTrainingError(
+                    "loss_identity",
+                    f"source {label} {name} loss {identity!r} differs from source run {run_identity!r}",
+                    stage="extension",
+                )
+        latest_history = window["latest_payload"].get("train_history")
+        best_history = window["best_payload"].get("train_history")
+        latest_prefix = window["latest_payload"].get("legacy_history_prefix")
+        best_prefix = window["best_payload"].get("legacy_history_prefix")
+        if latest_prefix is None:
+            if best_identity is None:
+                raise PilotTrainingError(
+                    "loss_identity",
+                    f"new-format source {label} best checkpoint is missing loss identity",
+                    stage="extension",
+                )
+            if best_identity != run_identity:
+                raise PilotTrainingError(
+                    "loss_identity",
+                    f"source {label} best checkpoint loss {best_identity!r} differs from source run {run_identity!r}",
+                    stage="extension",
+                )
+            if best_prefix is not None:
+                raise PilotTrainingError(
+                    "legacy_history_prefix",
+                    f"source {label} best has a prefix but latest has none",
+                    stage="extension",
+                )
+        elif best_identity is None:
+            if best_prefix is not None:
+                raise PilotTrainingError(
+                    "legacy_history_prefix",
+                    f"source {label} legacy best cannot carry a prefix marker",
+                    stage="extension",
+                )
+        else:
+            if best_identity != run_identity:
+                raise PilotTrainingError(
+                    "loss_identity",
+                    f"source {label} best checkpoint loss {best_identity!r} differs from source run {run_identity!r}",
+                    stage="extension",
+                )
+            if best_prefix != latest_prefix:
+                raise PilotTrainingError(
+                    "legacy_history_prefix",
+                    f"source {label} best prefix does not match latest",
+                    stage="extension",
+                )
+        _validate_train_history_records(
+            latest_history,
+            expected_updates=INITIAL_TARGET_UPDATES,
+            expected_loss=run_identity,
+            label=f"source {label} latest",
+            stage="extension",
+            allow_missing_legacy=False,
+            legacy_prefix=latest_prefix,
+        )
+        if best_prefix is not None and best_prefix != latest_prefix:
+            raise PilotTrainingError(
+                "legacy_history_prefix",
+                f"source {label} best prefix does not match latest",
+                stage="extension",
+            )
+        if latest_prefix is not None:
+            for name, record in (
+                ("run window", window["run_window"]),
+                ("window manifest", window["window_manifest"]),
+            ):
+                if record.get("legacy_history_prefix") != latest_prefix:
+                    raise PilotTrainingError(
+                        "legacy_history_prefix",
+                        f"source {label} {name} prefix provenance does not match latest",
+                        stage="extension",
+                    )
+        best_update = int(window["best_payload"].get("updates_done"))
+        if best_identity is None:
+            best_expected_loss = None
+            best_allow_missing = True
+            best_legacy_prefix = None
+        else:
+            best_expected_loss = run_identity
+            best_allow_missing = False
+            best_legacy_prefix = best_prefix
+        _validate_train_history_records(
+            best_history,
+            expected_updates=best_update,
+            expected_loss=best_expected_loss,
+            label=f"source {label} best",
+            stage="extension",
+            allow_missing_legacy=best_allow_missing,
+            legacy_prefix=best_legacy_prefix,
+        )
+        _validate_best_history_prefix(
+            best_history,
+            latest_history,
+            best_update=best_update,
+            latest_updates=INITIAL_TARGET_UPDATES,
+            label=f"source {label}",
+            stage="extension",
+        )
+    if len(windows) != 2:
+        raise PilotTrainingError("loss_identity", "source must contain exactly two windows", stage="extension")
 
 
 def _validate_extension_source(
@@ -1720,6 +2445,12 @@ def _validate_extension_source(
                 source_config=source_config,
             )
         )
+    _validate_source_loss_identity(
+        manifest,
+        source_config=source_config,
+        windows=windows,
+        config=config,
+    )
     histories = {context: window["dev_history"] for context, window in zip((2, 10), windows)}
     recomputed = extension_decision_from_histories(histories)
     if recomputed != dict(extension):
@@ -1782,11 +2513,19 @@ def _run_manifest(
             "timing": copy.deepcopy(window.timing),
             "best_role": "best",
             "latest_role": "latest",
+            "train_loss": windows[0].config.train_loss,
+            "protocol_version": windows[0].config.protocol_version,
         }
-    return {
+        if window.legacy_history_prefix is not None:
+            window_payloads[window.window_name]["legacy_history_prefix"] = copy.deepcopy(
+                window.legacy_history_prefix
+            )
+    payload = {
         "schema": PILOT_RUN_SCHEMA,
         "record_type": windows[0].record_type,
         "smoke_kind": windows[0].smoke_kind,
+        "train_loss": windows[0].config.train_loss,
+        "protocol_version": windows[0].config.protocol_version,
         "fixture": plan.fixture,
         "mechanism": plan.mechanism,
         "run_id": Path(windows[0].run_dir).name,
@@ -1804,6 +2543,7 @@ def _run_manifest(
         "budget_limited": copy.deepcopy(dict(budget_limited)) if budget_limited else None,
         "created_utc": _now(),
     }
+    return payload
 
 
 def _write_run_failure(
@@ -1831,6 +2571,8 @@ def _write_run_failure(
         "reason": str(error)[:1000],
         "plan_sha256": plan.plan_sha256,
         "config": config.as_dict(),
+        "train_loss": config.train_loss,
+        "protocol_version": config.protocol_version,
         "calibration_only": False,
         "pilot": True,
     }
