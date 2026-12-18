@@ -2980,3 +2980,281 @@ python -B tools/c4b_calibrate.py --mode gpu-calibrate --device cuda `
 
 That command was not run. Real GPU timing, GPU peak allocated/reserved memory,
 CUDA RNG behavior and OOM recovery remain to be measured on the selected card.
+
+## C4b-3 v1 independent paired pilot trainer
+
+C4b-3 is the offline trainer for the four-window SYN-01/SYN-03 pilot and the
+optional explicit SYN-02 pair. This delivery is **not yet accepted** and has no
+GPU measurement, no real 1500-step or 3000-step run, no sealed-data result and
+no `pilot_check` access. C4b-2 calibration is still pending; its real memory and
+time are not used here. Codex/acceptance review is the next gate.
+
+### Source, files and preservation
+
+The code root was extracted from `C4b2-4090D.zip` under `c4b2/code` (50 files,
+manifest commit `b4d2e932b8f992300a38e8097c8a66af546d6cf0`) and every one of
+the 50 manifest SHA-256 values was checked. The C4b-3 delivery has 54 files:
+49 baseline files are unchanged, `README.md` is this section's only modified
+baseline file, and four files are new:
+
+- `temporal_review/pilot_data.py` - real/fixture plans, A4 identity and hashes,
+  cross-split validation, deterministic schedule and lazy CPU group cache.
+- `temporal_review/pilot_training.py` - paired pilot trainer, full-dev
+  selection, checkpoints, extension/resume and strict failure records.
+- `tools/c4b_pilot.py` - CLI with default dry-run, separate cpu-smoke and
+  explicit CUDA pilot-train.
+- `tests/test_pilot_training.py` - offline regression suite.
+
+No C4b1 v2 source directory, old checkpoint, C4b2 calibration checkpoint,
+C4a reviewed weight, C2 `Trainer` state or repository upload is used. No Git,
+network, GPU, real data, `pilot_check`, perturbation, confidence interval,
+paper plot or G1 decision is involved.
+
+### Data and plan
+
+The data layer imports the frozen B1 SYN-01/SYN-02 and B2 SYN-03 generators and
+the A4 identity fields. Real plans use 1024 train groups and 128 dev groups per
+mechanism, base seeds 1101/1102, SYN-01 one member per group and SYN-02/SYN-03
+pairs. Only the train and dev splits are generated; `pilot_check` is never
+read. The plan validates train/dev cross-split uniqueness and trajectory
+isolation, time axes, content, member weights and A4 rows. It retains complete
+groups, source and sample identity, source/protected-tail/target pixel hashes,
+split digest, plan digest, the schedule algorithm, the full planned per-update
+schedule for each mechanism (sample IDs, batch IDs, sizes and target digests)
+and the schedule digest. The real dry-run plan files are large by design.
+
+The schedule is the stable sample-id base order plus a deterministic per-epoch
+shuffle keyed by training seed 2024 and mechanism. Both windows of a mechanism
+use the same reconstructed schedule. A resumed run reconstructs the expected
+sample and batch sequence from the plan and seed; modifying both windows' saved
+order in the same way is still rejected. The training input is history only:
+frames 8..9 for T2 or 0..9 for T10, with the shared target 10..19. The data
+loader regenerates groups on demand, validates pixel/target hashes at load and
+keeps only a bounded CPU cache; it never moves the whole library to the device.
+Training uses effective batch 8 and a physical batch of 1..8 for both training
+and full dev evaluation, with actual sample-count weighting.
+
+### Trainer, selection and extension
+
+The model is the upstream single-layer 32-channel 3x3 ConvLSTM, FP32, with no
+AMP and with TF32/CUDA deterministic settings made explicit and recorded. The
+optimizer is AdamW with learning rate 0.001 and weight decay 0.01. There is no
+augmentation and no teacher forcing. The training loss is equal-pixel MSE over
+all ten future frames. The verified gradient-accumulation helper from the
+integrated C4b code is reused; the C2 CPU `Trainer` and C4a old-weight loader are
+not used. Backend, device, randomness, versions and per-update loss, gradient
+norm, sample order, peak memory, data/transfer/update timing and RNG are logged.
+
+The initial target is 1500 updates per window. Full dev is evaluated without
+gradients at the step-0 diagnostic and every 150 updates (and at the final
+target). Each sample is first averaged over the ten prediction steps, members
+are averaged equally inside a group, then groups are averaged equally. Best is
+the lowest dev MSE with strict improvement, so ties keep the earlier update.
+Per-step MSE, sample/group counts, all-black and last-frame-copy controls are
+saved for diagnosis but never select weights. The first two prediction steps
+are retained. Next-150-step evaluation, the best checkpoint and the full
+original dev curve are preserved.
+
+After both windows finish at 1500, the ratio
+`(MSE1200 - MSE1500) / max(MSE1200, 1e-12)` is computed for each window. Any
+window strictly above 5% marks both windows for extension, writes the basis and
+stops. Automatic extension is never performed. The explicit continuation command
+loads each window's 1500 `latest` checkpoint (never `best`), continues both to
+3000 and checks the same ratio at 2700/3000; still-improving either window is
+reported as budget-limited. Best-from-start, single-window and repeated
+extension are rejected. The source latest, source best, original curve, window
+identity and data fingerprint are verified on resume.
+
+The pilot checkpoint schema is `c4b3-pilot-checkpoint-v1` and is distinct from
+C4b calibration state and C2 checkpoints. Latest and best files are written
+atomically and listed with run-relative paths and SHA-256 in window/run
+manifests. A checkpoint contains config/data fingerprint, mechanism/window,
+model/optimizer states, RNG, update/sample position, consumed sample/batch
+history, dev/train logs association, save history, historical best, source and
+environment. Missing or non-finite checkpoints, wrong windows, wrong plan/data,
+fixture-to-real, old calibration payloads and best-to-resume are rejected.
+Failures write a strict separate failure record with stage, attempted/completed
+updates and cause; the CLI exits non-zero and stops the pair. OOM never changes
+only one window.
+
+### Commands and dependencies
+
+Run from the code root. The default mode is dry-run and plans the three
+mechanisms at their real sizes. It writes only plans and a summary:
+
+```powershell
+python -B tools/c4b_pilot.py --mode dry-run --output '<new-dry-run-directory>'
+```
+
+The CPU smoke is the separate synthetic fixture (SYN-01, 8 train groups, 3 dev
+groups, physical batch 3, one update per window, small dev evaluation). It uses
+the real ConvLSTM only for this smoke. It writes a fixture record type and cannot
+be used as a real resume source:
+
+```powershell
+python -B tools/c4b_pilot.py --mode cpu-smoke --output '<new-fixture-directory>' --physical-batch 3
+```
+
+Real training requires **explicit** `--device cuda`, one mechanism and a new
+output. It never auto-starts and never falls back to CPU. The future command
+has not been run:
+
+```powershell
+python -B tools/c4b_pilot.py --mode pilot-train --mechanism SYN-01 `
+  --device cuda --physical-batch 8 --output runs/pilot/<new-run-id>
+```
+
+The explicit extension command is only valid after an initial run whose
+`extension_decision.json` marks both windows:
+
+```powershell
+python -B tools/c4b_pilot.py --mode pilot-train --mechanism SYN-01 `
+  --device cuda --physical-batch 8 --resume-dir runs/pilot/<initial-run-id> `
+  --extend --output runs/pilot/<new-extension-run-id>
+```
+
+SYN-02 must be selected by its explicit `--mechanism SYN-02` value; the initial
+pair remains SYN-01 and SYN-03. `--mechanism all` is dry-run only. Output
+directories are never overwritten. The two target platforms use the same source
+and commands: Windows in the existing `C2-v1-env` (Python 3.13.9, Torch
+2.6.0+cu124, CUDA 12.4 build in this offline environment, with CUDA masked), and
+the Linux single-4090D target with Python 3.12, Torch 2.8.0 and the CUDA 12.8
+build. The trainer uses the installed Torch/NumPy stack; it does not require or
+install a CPU-only Torch build. No package installation, network operation or
+GPU operation was performed here.
+
+### Checked results and limits
+
+The offline suite has 22 tests and covers plan counts/identities, 3+3+2 against
+a full batch, dev tail and hand group means, object-independent same
+initialization, target misalignment, coordinated window reordering, cross-split
+duplicates, non-finite updates and checkpoints, simulated OOM, overwrite
+refusal, exactly 5%, slightly above 5%, denominator floor, single-window trigger
+of both-window extension, tie-earlier best, second extension and single-source
+rejection, wrong-window/calibration/best resume, fixture-to-real rejection,
+continued-versus-resumed final weights/order/logs, and the CLI's explicit
+mechanism/CUDA boundaries. The dry-run and CPU-smoke evidence are in
+`<evidence-directory>`; the CPU smoke is the only real-ConvLSTM run
+and is one step per window in the separate fixture.
+
+Unverified on this host: real RTX 4090D time, allocated/reserved memory, CUDA
+RNG stream, GPU OOM recovery, full 1500/3000-step statistics, C4b-2 calibration
+results, C4a old-weight compatibility, real-data/sealed evaluation,
+`pilot_check`, perturbations, intervals, plots, G1 and C4b-2. This round does
+not run B6, C2 training, C4a old-weight tests, real 50-step calibration,
+1500/3000 pilot or any GPU path.
+
+## C4b-3 v2 targeted repair
+
+C4b-3 v2 fixes the four issues from the v1 acceptance while preserving the v1
+code and evidence. The C4b-2 4090D calibration passed; this v2 work itself has
+no real GPU run, no real 1500/3000 run and no `pilot_check` access. It is not
+accepted yet and is returned for Codex review.
+
+### Scope and unchanged plans
+
+`C4b3-v2` is copied from the 54-file v1 tree and the 34-file v1 evidence is kept
+as `v1-baseline` inside the v2 evidence. Only `README.md`,
+`temporal_review/pilot_training.py`, `tools/c4b_pilot.py` and
+`tests/test_pilot_training.py` changed; `temporal_review/pilot_data.py` and all
+other upstream files are unchanged. The v2 dry-run plan files for SYN-01,
+SYN-02 and SYN-03 are byte-identical to v1: sample definitions, sample order,
+split/schedule digests and plan digests are unchanged. No old v1 evidence was
+overwritten.
+
+### Device and optimizer order
+
+Both fresh and resume paths move the complete model (parameters and buffers) to
+the target device **before** constructing the optimizer. The constructor then
+checks optimizer parameter identity, AdamW hyperparameters and optimizer-state
+devices. Resume loads model/optimizer state on the target and moves optimizer
+state tensors to that device, with the framework-legal CPU `step` scalar
+allowed. Model and buffer/parameter/input devices are checked and recorded;
+the finite/digest checks are skipped only for the meta-device test harness.
+The optimizer must reach the model parameters by identity, not a copied list.
+A changed learning rate/weight decay or other training identity is rejected
+before any update, and the loaded model digest is checked. The two windows
+still have equal initialization within one environment but independent models,
+optimizers and states; no initialization digest is hard-coded across
+environments.
+
+The test suite records the separate `model -> to`, optimizer construction,
+state load, first validation and training order for new and resumed windows.
+A meta-device test reproduces the v1 failure mode and now sees meta input and
+meta model parameters. The new explicit `--mode gpu-smoke --device cuda` entry
+uses the same trainer/model/full-dev/training/save path on the SYN-01 fixture
+(8 train groups, 3 dev groups, one update per window, physical batch 8). It
+refuses when CUDA is unavailable, records the real device/input/parameter
+information, timings and memory, and has the independent record identity
+`pilot_gpu_smoke_run`; it is never a pilot source. The CPU smoke retains
+physical batch 3 and `pilot_cpu_smoke_run`.
+
+### Entry validation and frozen protocol
+
+`run_pilot` now validates the completed plan and its schedule before any model
+or update. Reversed or coordinated window order, wrong schedule target digests
+or plan/config seed mismatches are rejected with zero updates and a root
+`failure.json`. Non-fixture runs are bound to 1024 train/128 dev groups, base
+seeds 1101/1102, training seed 2024, effective batch 8, physical batch 1..8,
+dev every 150, initial 1500 or explicit 3000 extension, AdamW lr 0.001 /
+weight_decay 0.01, CUDA and the default upstream model/AdamW factories. Fixture
+runs keep the targeted custom values needed by CPU/GPU smoke and tests.
+
+### Resume, extension, best and curves
+
+Resume validates the plan, window, full configuration, optimizer
+hyperparameters, model summary and optimizer/model state before updates. The
+explicit extension preflight validates both source windows before starting
+either: the source run, plan, latest and best roles, relative paths,
+SHA-256, configuration, data identity, update/sample counts, exact 1500-step
+latest, complete 150-update dev points (step 0 retained but never selectable),
+unique finite curves, full train/dev/save logs, recomputed historical best and
+recomputed extension basis. Forged decisions, omissions, duplicates,
+non-finite curves, missing/swapped best, single-window sources and a second
+extension are rejected. An unrefreshed source best is copied byte-for-byte and
+verified against the source SHA and new manifest; the new output directory is
+never overwritten.
+
+The ratio rule now uses `Decimal(str(value))` for the difference and compares
+against `0.05 * max(base, 1e-12)`. Thus `0.01 -> 0.0095` is not an extension;
+`0.0094` is; the denominator floor and the 1500/3000 budget check use the same
+implementation.
+
+### Failure records and timing
+
+Failure records are written for plan/config, initialization, source restore,
+initial dev, training, subsequent dev, save and summary stages, with mechanism,
+window, attempted/completed updates, stage and cause. Both window and run-level
+records exist where applicable. A failed stage stops the pair and the CLI exits
+non-zero without overwriting an old output. The duplicate final latest save was
+removed while preserving checkpoint recovery and earlier-tie best selection.
+Per-window and per-update records carry data-preparation, transfer, update and
+synchronization timing plus complete-dev and save overhead; the run manifest has
+the full-flow wall time and phase sums for cost estimation.
+
+### Commands and evidence
+
+Future GPU smoke command (not run here; requires an available CUDA device):
+
+```powershell
+python -B tools/c4b_pilot.py --mode gpu-smoke --device cuda `
+  --physical-batch 8 --output runs/smoke/<new-gpu-smoke-run>
+```
+
+The future real pair command and explicit extension command remain as in the
+v1 section, with the v2 validation. The local v2 checks use `C2-v1-env` with
+`CUDA_VISIBLE_DEVICES=-1`: 33 tests pass, three real-size dry-run plans are
+byte-identical to v1, and the two-window CPU smoke runs in the independent
+`pilot_cpu_smoke_run` identity. No GPU, 50-step calibration, real 1500/3000
+run, sealed data, `pilot_check`, C4a old-weight test, B6 or C2 training was
+executed. The v2 evidence contains the v1 baseline, fix probe, plan comparison,
+test log, CPU smoke, source-preflight construction and unverified limits.
+
+### Pilot integration checks
+
+The pilot trainer resolves the selected CUDA index before comparing devices.
+Both windows must have identical initialization digests before training.
+The trainer rechecks the optimizer settings after loading state and reports
+failure counts for the affected window. Four additional offline tests cover
+these cases. A physical GPU smoke run is still required to verify placement
+on the target machine.
