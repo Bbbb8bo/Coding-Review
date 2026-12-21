@@ -1,5 +1,13 @@
 # Coding-Review
 
+## Replay public development checkpoint selection
+
+Run `python -I -B tools/replay_public_select.py` from the repository root
+with NumPy installed. Use `--json` for paired time budgets, end-of-training
+diagnostics and descriptive unit-level effects. The [selection logs and
+field definitions](results/public_select_2024/README.md) cover the clean
+seed 2024 development split only.
+
 ## Reproduce the synthetic development table
 
 Run `python -I -B tools/replay_synthetic.py` from the repository root.

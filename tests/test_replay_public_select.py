@@ -1,0 +1,82 @@
+"""Tests of the published, anonymized clean selection traces."""
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from tools import replay_public_select as replay
+
+
+class TestPublicSelectReplay(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tables = replay.load_tables(replay.LOGS)
+
+    def test_exact_pair_selections(self):
+        report = replay.compute()
+        self.assertEqual(len(report["timings"]), 8)
+        expected = {
+            ("MovingMNIST", "convlstm"): ([1350, 1200], [2850, 3000], [2850, 2700]),
+            ("MovingMNIST", "simvp_lite_v1"): ([1200, 1500], [1200, 2550], [1200, 2550]),
+            ("KTH", "convlstm"): ([1350, 1200], [3000, 2550], [3000, 2550]),
+            ("KTH", "simvp_lite_v1"): ([1350, 1500], [2850, 3000], [2850, 2850]),
+        }
+        flags = []
+        for (ds, family), (mid, main, timed) in expected.items():
+            pair = report["data"][ds]["models"][family]
+            self.assertEqual(pair["1500"]["selected"]["best"], mid)
+            self.assertEqual(pair["3000"]["selected"]["best"], main)
+            self.assertEqual(pair["3000"]["selected"]["time_best"], timed)
+            for cap, info in pair.items():
+                for side in ("short", "long"):
+                    if info[side]["budget_limited"]:
+                        flags.append((ds, family, cap, side))
+        self.assertEqual(flags, [("MovingMNIST", "simvp_lite_v1", "1500", "long"),
+                                 ("KTH", "simvp_lite_v1", "3000", "long")])
+
+    def test_anonymous_unit_mapping_is_necessary(self):
+        cases, train, ready, table = self.tables
+        segments, units = replay.decode_errors(cases, table)
+        raw_best = min(replay.STEPS, key=lambda t: segments[3, t].mean())
+        self.assertEqual(raw_best, 1950)
+        chain, _, _ = replay.chain_data(3, train, ready, segments, units["MovingMNIST"])
+        self.assertEqual(min(chain, key=lambda e: e["mse"])["step"], 2550)
+
+    def test_reject_identity_and_time_errors(self):
+        cases, train, ready, table = self.tables
+        segments, units = replay.decode_errors(cases, table)
+        broken = table.copy()
+        broken[-1, 2] -= 1
+        with self.assertRaisesRegex(ValueError, "clip order"):
+            replay.decode_errors(cases, broken)
+        broken[-1] = table[-1]
+        broken[-1, 3] = (broken[-1, 3] + 1) % 4
+        with self.assertRaisesRegex(ValueError, "identity drift"):
+            replay.decode_errors(cases, broken)
+        future = ready.copy()
+        future[0, 4] = train[0, 5]
+        with self.assertRaisesRegex(ValueError, "future record"):
+            replay.chain_data(1, train, future, segments, units["MovingMNIST"])
+        bad = train.copy()
+        bad[0, 2] = -1
+        with self.assertRaisesRegex(ValueError, "training trace"):
+            replay.chain_data(1, bad, ready, segments, units["MovingMNIST"])
+
+    def test_bad_digest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "bad.csv.gz").write_bytes(b"corrupted")
+            with self.assertRaisesRegex(ValueError, "digest"):
+                replay.read_table(Path(folder), {"bad.csv.gz": {"sha256": "0" * 64}}, "bad", 1, "h1")
+
+    def test_four_unit_effects(self):
+        x = {str(k): float(k) for k in range(4)}
+        y = {k: 1.0 for k in x}
+        draws = np.arange(4).reshape(1, 4)
+        out = replay.contrast(x, y, draws)
+        self.assertEqual(out["G"], 0.5)
+        self.assertEqual(out["positive_units"], 2)
+        self.assertEqual(out["leave_one_out_G"], [1.0, 2 / 3, 1 / 3, 0.0])
+        self.assertEqual(out["conditional_percentiles"], [0.5, 0.5])
+        with self.assertRaisesRegex(ValueError, "unpaired"):
+            replay.contrast(x, {"0": 1.0}, draws)

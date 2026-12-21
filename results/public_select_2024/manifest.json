@@ -1,0 +1,75 @@
+{
+  "scope": "clean select only",
+  "train_seed": 2024,
+  "cases": [
+    {
+      "case": 1,
+      "dataset": "MovingMNIST",
+      "family": "convlstm",
+      "window": 2
+    },
+    {
+      "case": 2,
+      "dataset": "MovingMNIST",
+      "family": "convlstm",
+      "window": 10
+    },
+    {
+      "case": 3,
+      "dataset": "MovingMNIST",
+      "family": "simvp_lite_v1",
+      "window": 10
+    },
+    {
+      "case": 4,
+      "dataset": "MovingMNIST",
+      "family": "simvp_lite_v1",
+      "window": 2
+    },
+    {
+      "case": 5,
+      "dataset": "KTH",
+      "family": "convlstm",
+      "window": 10
+    },
+    {
+      "case": 6,
+      "dataset": "KTH",
+      "family": "convlstm",
+      "window": 2
+    },
+    {
+      "case": 7,
+      "dataset": "KTH",
+      "family": "simvp_lite_v1",
+      "window": 2
+    },
+    {
+      "case": 8,
+      "dataset": "KTH",
+      "family": "simvp_lite_v1",
+      "window": 10
+    }
+  ],
+  "copy_cases": {
+    "-1": "MovingMNIST",
+    "0": "KTH"
+  },
+  "run_id": "dpublic2024-4090d-01",
+  "return_sha256": "6360899f68e86b17741b22e797cced895f5be53b1f22afe50d1eff93ea3748c4",
+  "training_commit": "8630cc28b2a2cac847ffcda246c7cc4b6b47c655",
+  "files": {
+    "updates.csv.gz": {
+      "rows": 24000,
+      "sha256": "131a6a72dfcfd1b6c3ff5708ea1f2359887a7dca371923b88a0002ff86886b7e"
+    },
+    "candidates.csv.gz": {
+      "rows": 168,
+      "sha256": "b6fd7a3cd1be74ccd7b087a96a9c086f94182133b2d3185ac3b8e5fb39a09ee1"
+    },
+    "errors.csv.gz": {
+      "rows": 146370,
+      "sha256": "76cdd61e3c02dc99ef56353b3f3b1a0f0bc3201c6d6112e84c654cce72c826c0"
+    }
+  }
+}
