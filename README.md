@@ -1,5 +1,31 @@
 # Coding-Review
 
+## Paired public prediction models
+
+The public CPU integration uses ConvLSTM and a small SimVP-style model
+(`simvp_lite_v1`). Each predictor takes either frames 8–9 or frames 0–9 of a
+20-frame grayscale clip and predicts frames 10–19. `public_batch.split_windows`
+returns aligned copies of the two histories and their common target. Prefix
+shuffles permute only frames 0–7. Each window has its own model and optimizer.
+The fixed-slot short SimVP variant has 6,528 always-zero input weights out of
+125,697 parameters. The separate `simvp_native2` fixture removes these weights
+to check functional equivalence at initialization.
+
+Install the CPU environment from `requirements-training.txt`, then run from
+the repository root with one CPU thread for the small fixtures.
+
+```text
+python -B -m unittest tests.test_public_batch tests.test_public_models -v
+```
+
+These tests use artificial clips and temporary checkpoints. They verify window
+alignment, model binding, gradients and resume behavior without downloading
+benchmarks or measuring benchmark performance. The adapter lives in
+`temporal_review/public_models.py`. Older pilot stages and their original
+reproduction instructions follow below.
+
+## Pilot and data preparation
+
 A3 bootstrap checks, A4 synthetic-fixture record interfaces, B1 deterministic
 synthetic-video generation, B2 occlusion-pair generation, B5 E1 analytic
 calibration, B3 Moving MNIST public-data access, verification, and sealing, and
