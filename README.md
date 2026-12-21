@@ -1,5 +1,13 @@
 # Coding-Review
 
+## Compare training budgets and checkpoint choices
+
+Run `python -I -B tools/replay_budget_probe.py` with NumPy for the paired
+selection table, or add `--json` for the full conditional intervals.
+The [supplementary logs](results/public_stability_2024/README.md) cover
+two budgets and four selection rules on the same seed 2024 training chains.
+The 32 comparisons share 27 checkpoint pairs.
+
 ## Replay early history interventions
 
 Run `python -I -B tools/replay_public_probe.py` from the repository root with

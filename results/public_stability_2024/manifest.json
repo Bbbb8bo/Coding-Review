@@ -1,0 +1,137 @@
+{
+  "checkpoints": [
+    [
+      1,
+      1350
+    ],
+    [
+      1,
+      1500
+    ],
+    [
+      1,
+      3000
+    ],
+    [
+      2,
+      1200
+    ],
+    [
+      2,
+      1350
+    ],
+    [
+      2,
+      1500
+    ],
+    [
+      2,
+      2700
+    ],
+    [
+      3,
+      1350
+    ],
+    [
+      3,
+      1500
+    ],
+    [
+      3,
+      2850
+    ],
+    [
+      3,
+      3000
+    ],
+    [
+      4,
+      1500
+    ],
+    [
+      4,
+      3000
+    ],
+    [
+      5,
+      1200
+    ],
+    [
+      5,
+      1500
+    ],
+    [
+      5,
+      3000
+    ],
+    [
+      6,
+      1350
+    ],
+    [
+      6,
+      1500
+    ],
+    [
+      7,
+      1350
+    ],
+    [
+      7,
+      1500
+    ],
+    [
+      7,
+      3000
+    ],
+    [
+      8,
+      1200
+    ],
+    [
+      8,
+      1350
+    ],
+    [
+      8,
+      1500
+    ],
+    [
+      8,
+      2850
+    ]
+  ],
+  "clean": "70ddcae54bb8422c816596c2dffdce650c02f28c0f2d0e2b6534d3ace1c53b0c",
+  "conditions": [
+    "short",
+    "long",
+    "shuffle1",
+    "shuffle2",
+    "shuffle3",
+    "shuffle4",
+    "shuffle5",
+    "reverse",
+    "fill"
+  ],
+  "primary": "2be94d3473a779ae430d55cd910eb8bb6feb01c83ac76a61ce274e76d18620c9",
+  "primary_probe_commit": "17da4f63b2f5bf5f62091a649d2145bd14447124",
+  "public_checkpoint_replay": "bcc1d1d4cb630432b68f5118c9d6050e18fbd60f",
+  "rows": 105562,
+  "runtime": {
+    "batch": 8,
+    "device": "cpu",
+    "layout": "channels_last",
+    "numpy": "2.3.5",
+    "python": "3.13.9",
+    "threads": 4,
+    "torch": "2.6.0+cu124"
+  },
+  "scope": "select",
+  "scoring_scripts_sha256": [
+    "1663c151b699785da997e44251a52906d4a8a64ec82fe54a760661d0c346a7d8",
+    "15d0b33b3da25497a63e730c677b69c1804874dabff428c11054783d12919c4b"
+  ],
+  "seed": 2024,
+  "sha256": "c53b0e98edd4e5603b41f2432bda48eb1e8efcd5675edecf64c06be0edb5aecd",
+  "training_return": "6360899f68e86b17741b22e797cced895f5be53b1f22afe50d1eff93ea3748c4"
+}
