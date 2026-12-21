@@ -1,5 +1,13 @@
 # Coding-Review
 
+## Reproduce the synthetic development table
+
+Run `python -I -B tools/replay_synthetic.py` from the repository root.
+The standard-library script verifies 396,800 per-horizon observations
+and computes paired shuffle damage, retraining gain and their difference.
+See [raw logs and selection keys](results/synthetic_dev/README.md) for
+the observed checkpoints, units and limitations of the same-sample replay.
+
 ## Paired public prediction models
 
 The public CPU integration uses ConvLSTM and a small SimVP-style model

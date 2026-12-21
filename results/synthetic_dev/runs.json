@@ -1,0 +1,330 @@
+{
+  "SYN-01-2024.csv.gz": {
+    "rows": 33280,
+    "seed": 2024,
+    "selections": [
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1500,
+        "role": "best",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1500,
+        "role": "latest",
+        "short": 1500
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 2850,
+        "role": "best",
+        "short": 3000
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 3000,
+        "role": "latest",
+        "short": 3000
+      }
+    ],
+    "sha256": "3f721c177b13a10a592155347d1f1c64bbfaceac7cebc13b8f42944bbc72d47c",
+    "task": "SYN-01"
+  },
+  "SYN-01-2025.csv.gz": {
+    "rows": 46080,
+    "seed": 2025,
+    "selections": [
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1350,
+        "role": "best",
+        "short": 1350
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1500,
+        "role": "latest",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1350,
+        "role": "time_best",
+        "short": 1350
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1350,
+        "role": "time_latest",
+        "short": 1500
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 3000,
+        "role": "best",
+        "short": 2550
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 3000,
+        "role": "latest",
+        "short": 3000
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 2700,
+        "role": "time_best",
+        "short": 2550
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 2700,
+        "role": "time_latest",
+        "short": 3000
+      }
+    ],
+    "sha256": "d16f64055b2615863e73f7ddd5f746df6af435813c57f216ae3575638653e36c",
+    "task": "SYN-01"
+  },
+  "SYN-01-2026.csv.gz": {
+    "rows": 64000,
+    "seed": 2026,
+    "selections": [
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1500,
+        "role": "best",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1500,
+        "role": "latest",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1200,
+        "role": "time_best",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.00718262093141675,
+        "long": 1350,
+        "role": "time_latest",
+        "short": 1500
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 3000,
+        "role": "best",
+        "short": 3000
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 3000,
+        "role": "latest",
+        "short": 3000
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 2400,
+        "role": "time_best",
+        "short": 3000
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.00718262093141675,
+        "long": 2700,
+        "role": "time_latest",
+        "short": 3000
+      }
+    ],
+    "sha256": "44837bc666a605545eaefaa0dca00c2129d696e6933218b15884774524b66d4b",
+    "task": "SYN-01"
+  },
+  "SYN-03-2024.csv.gz": {
+    "rows": 51200,
+    "seed": 2024,
+    "selections": [
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1500,
+        "role": "best",
+        "short": 1350
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1500,
+        "role": "latest",
+        "short": 1500
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 3000,
+        "role": "best",
+        "short": 2700
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 3000,
+        "role": "latest",
+        "short": 3000
+      }
+    ],
+    "sha256": "7046be012ffff104e87f9fbe1cf419bca2ed4da5ca89d84c157584e370cd7d7b",
+    "task": "SYN-03"
+  },
+  "SYN-03-2025.csv.gz": {
+    "rows": 89600,
+    "seed": 2025,
+    "selections": [
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1350,
+        "role": "best",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1500,
+        "role": "latest",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1350,
+        "role": "time_best",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1350,
+        "role": "time_latest",
+        "short": 1500
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 2850,
+        "role": "best",
+        "short": 2550
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 3000,
+        "role": "latest",
+        "short": 3000
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 2850,
+        "role": "time_best",
+        "short": 2550
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 2850,
+        "role": "time_latest",
+        "short": 3000
+      }
+    ],
+    "sha256": "89fc0ca6937b18fa91dbfa13c976b4530243970e5be44c8b019c7165a36a0816",
+    "task": "SYN-03"
+  },
+  "SYN-03-2026.csv.gz": {
+    "rows": 112640,
+    "seed": 2026,
+    "selections": [
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1350,
+        "role": "best",
+        "short": 1200
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1500,
+        "role": "latest",
+        "short": 1500
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1350,
+        "role": "time_best",
+        "short": 1200
+      },
+      {
+        "budget": 1500,
+        "copy_mse": 0.001043309366741596,
+        "long": 1350,
+        "role": "time_latest",
+        "short": 1500
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 2700,
+        "role": "best",
+        "short": 2550
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 3000,
+        "role": "latest",
+        "short": 3000
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 2700,
+        "role": "time_best",
+        "short": 2550
+      },
+      {
+        "budget": 3000,
+        "copy_mse": 0.001043309366741596,
+        "long": 2850,
+        "role": "time_latest",
+        "short": 3000
+      }
+    ],
+    "sha256": "7e772592bddbee5a5143626b319eeff327a3f286b22a9dfe029ccd13787be243",
+    "task": "SYN-03"
+  }
+}
