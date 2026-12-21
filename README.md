@@ -3364,3 +3364,34 @@ require the current fields. Unmarked mixed histories are rejected. Resume
 those runs from the original legacy MSE source. BCE always starts from a
 fresh initialization or a matching BCE latest checkpoint. The frozen D1
 diagnostic remains specific to its original run.
+
+## Paired public development training
+
+`temporal_review.public_loader.block(root, dataset, role)` reads a digest-bound
+train/select bundle. The video arrays and original dataset files are kept
+outside Git. The CPU integration tests use generated tensors and need none of
+those files. Run them in an environment with the training dependencies.
+
+```sh
+python -B -m unittest tests.test_public_training tests.test_window_selection -v
+```
+
+For the seed 2024 run, form epochs by sorting the zero-based training row
+indices by (SHA-256 bytes of the UTF-8 string
+`public-v2.1|{dataset}|2024|{epoch}|{index}`, index), starting at epoch 0.
+Concatenate epochs and take 24,000 positions. Both windows and architectures
+use that identical order in batches of eight. Dataset names are `MovingMNIST`
+and `KTH`. `public_training.train_case` requires the model spec, bound train
+and select blocks, ordered index list, expected initial state digest, fresh
+output directory and explicit torch device. The default interval saves a
+checkpoint and per-video, per-horizon MSE at step 0 and every 150 updates.
+Each checkpoint includes optimizer state and the next sample offset.
+
+The selection score averages horizons, then windows within each independent
+unit, then units equally. `window_selection.choose_pair` consumes two complete
+21-point chains, short first. Pass dictionaries with `step`, `mse`, `ready_s`
+and a budget of 1500 or 3000 updates. Ready time includes validation and
+checkpoint writing. The common time limit is the earlier budget endpoint.
+Only fully available candidates count. Equal errors favor the earlier step.
+These scores select checkpoints on development data. Evaluation on withheld
+data is separate.
