@@ -1,0 +1,43 @@
+{
+  "budget": 3000,
+  "conditions": [
+    "short",
+    "long",
+    "shuffle1",
+    "shuffle2",
+    "shuffle3",
+    "shuffle4",
+    "shuffle5",
+    "reverse",
+    "fill"
+  ],
+  "device": "cpu",
+  "inference_source": "17da4f63b2f5bf5f62091a649d2145bd14447124",
+  "layout": "channels_last",
+  "numpy": "2.3.5",
+  "python": "3.13.9",
+  "scope": "select",
+  "seed": 2024,
+  "selection_errors_sha256": "76cdd61e3c02dc99ef56353b3f3b1a0f0bc3201c6d6112e84c654cce72c826c0",
+  "sha256": "5bc8936e1378a27d180687ae25f05aad8ee264854c3f3d1da6fccbb38f39f244",
+  "source_return": "6360899f68e86b17741b22e797cced895f5be53b1f22afe50d1eff93ea3748c4",
+  "steps": {
+    "KTH/convlstm": [
+      3000,
+      2550
+    ],
+    "KTH/simvp_lite_v1": [
+      2850,
+      3000
+    ],
+    "MovingMNIST/convlstm": [
+      2850,
+      3000
+    ],
+    "MovingMNIST/simvp_lite_v1": [
+      1200,
+      2550
+    ]
+  },
+  "torch": "2.6.0+cu124"
+}

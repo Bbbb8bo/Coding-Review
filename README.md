@@ -1,5 +1,13 @@
 # Coding-Review
 
+## Replay early history interventions
+
+Run `python -I -B tools/replay_public_probe.py` from the repository root with
+NumPy installed. The [numeric logs and field definitions](results/public_probe_2024/README.md)
+cover clean inputs and seven changes to the first eight frames. The output
+compares shuffle damage with the gain from retraining, conditional on the
+selected seed 2024 checkpoints. Independent evaluation is still pending.
+
 ## Replay public development checkpoint selection
 
 Run `python -I -B tools/replay_public_select.py` from the repository root
