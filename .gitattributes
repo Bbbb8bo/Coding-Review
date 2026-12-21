@@ -1,2 +1,5 @@
 /configs/pilot.toml text eol=lf
 /configs/kth_subjects.json text eol=lf
+/results/public_select_2024/manifest.json text eol=lf
+/results/public_probe_2024/manifest.json text eol=lf
+/results/public_stability_2024/manifest.json text eol=lf
