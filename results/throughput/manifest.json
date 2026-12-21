@@ -1,0 +1,19 @@
+{
+  "source": "dspeed-4090d-01",
+  "evidence_sha256": "14e7e3564072152d3e60b2796f068c424ee07f891bd11cb27d650783ab3deb9f",
+  "seed": 2024,
+  "price_per_hour_cny": 1.98,
+  "batch_size": 8,
+  "sha256": {
+    "timing1.json": "ba179fc70017b749bf89fc592e6b6a73c66fca27bf880b15fd591132ebb578f7",
+    "timing2.json": "c09f384b8827268c8de6ed270e49ceba5b17f0d5d80c8f5347bcf7b7ec50ad86",
+    "timing3.json": "19ee144a11dcf72b1e6b5dc4746b23b8abf1b82c15bd6cffc4e5f38ddef2812f",
+    "timing4.json": "0731e7188b497fda3edff18067fc5876249bbbf8069480988385434106e1ff6a",
+    "timing5.json": "837b5d53b2877a2ee4a9d8f1bbf28fcb809a24d6bf0e803630e319c2722a4bb9",
+    "timing6.json": "24b78b58122d0d55ef09d70a6749478a628ab7b1ca9648ab3ef19e40463d29d0",
+    "timing7.json": "fa0d46fd05c203161cf452bb5f73f26c06c686b73860f18369942c150e8c9725",
+    "timing8.json": "f63a2891cf77b66365e67829f2250eaf7797817f7c187b697682774d86dd9e9e",
+    "environment.json": "1c89de58fb1ecf949015f57960260f6a80ba045be5ff3cc542053b53f8d63eb8",
+    "scan.json": "9afbdd39dddf281b877d56220f1dcca3e63b2def9c4d085c4e144940fd2620d3"
+  }
+}
