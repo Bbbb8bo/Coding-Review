@@ -3419,3 +3419,20 @@ checkpoint writing. The common time limit is the earlier budget endpoint.
 Only fully available candidates count. Equal errors favor the earlier step.
 These scores select checkpoints on development data. Evaluation on withheld
 data is separate.
+
+### Reproducing paired training orders
+
+Use `temporal_review.public_schedule.training_order(dataset, seed)` for the
+ordered training rows of the fixed development split. Dataset names are
+`MovingMNIST` (512 rows) and `KTH` (3,415 rows). Training seeds are 2024,
+2025 and 2026. These schedules specify inputs and do not imply completed
+training. Keep the row order of the underlying data manifest unchanged.
+Each epoch sorts zero-based indices by the SHA-256 of the UTF-8 string
+`public-v2.1|{dataset}|{seed}|{epoch}|{index}`, breaking ties by index.
+Concatenate epochs starting at zero and take 24,000 positions. Split this
+stream into 3,000 consecutive batches of eight, retaining partial epochs.
+Use the same stream for both architectures and both history lengths.
+Training seeds also control initialization. The history shuffle seed stays
+at 2024 across models and runs. To check all six orders against the frozen
+little-endian uint16 byte digests, run
+`python -B -m unittest tests.test_public_schedule`.
