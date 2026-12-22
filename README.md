@@ -1,5 +1,28 @@
 # Coding-Review
 
+This study compares two questions in video prediction. How much does an
+already trained ten-frame model suffer when its first eight frames are
+shuffled? How much does its clean MSE improve over a separately trained
+two-frame model? A third comparison uses the selection split to choose one
+window, then measures the excess MSE on held-out clips. We use a shared
+3,000-update cap and select each checkpoint separately. This does not
+equalize elapsed time, active parameters or convergence.
+
+For the final results, start with **Rebuild the held-out tables and figures**.
+The development, training and early pilot sections document different steps.
+The archived numerical replay is self-contained after installing its pinned
+dependencies. Training and scoring from pixels require separate data,
+checkpoints and preprocessing. No experiment in this replay reads images.
+
+The public benchmarks are the author's Moving MNIST test videos with a
+custom non-bouncing training generator, and a subject-disjoint KTH protocol.
+Each comparison uses the same target clips. We include last-frame copying,
+two-frame Horn--Schunck flow, ConvLSTM and a small SimVP-style architecture.
+The four window policies are evaluated separately from predictor families.
+Outcomes are conditional on the two implementations and three training seeds.
+The authors' digit identities are unknown, so exact clip checks cannot
+establish independence of the underlying digit sources.
+
 ## Rebuild the held-out tables and figures
 
 Use a fresh Python 3.13 environment, install `requirements-replay.txt` and run
@@ -8,6 +31,30 @@ This reconstructs eight tables and three figures from per-frame numerical logs
 for Moving MNIST and KTH. No GPU, videos or weights are needed. See the
 [log schema, smoke tests and reproduction instructions](results/public_heldout/README.md).
 Choose a new output directory for each run.
+
+### Check the limits of aggregate claims
+
+Run `python -I -B tools/check_window_claims.py` in the same environment.
+This post hoc check reads the held-out numerical logs and frozen rules.
+It prints JSON and does not modify the choices or fit a new threshold.
+
+- For each family, the common-threshold sweep counts errors under pure MSE
+  for all distinct partitions of its six observed selection signals. The
+  first row (null lower bound) chooses long everywhere. At each subsequent
+  boundary, signals equal to the cutoff choose short. Signals are percentages
+  of selection copy MSE. Equal gains count as no error.
+- The histogram bins count units where the short model wins on exactly
+  0, 1, 2 or 3 seeds. Units with any exact tie are listed separately.
+  Units are videos for Moving MNIST and people for KTH. Seeds share units.
+- Each repeat gives a separate mean shuffled-long MSE minus clean short
+  MSE, aggregating the corresponding per-clip permutation slot. These five
+  estimates share clips, checkpoints and targets.
+- The KTH sensitivity check weights all 24,310 nine-person bootstrap
+  frequency vectors by multinomial counts. Its inverse-CDF interval for
+  the fixed-scale gain complements the original 2,000 paired draws with
+  interpolated percentiles. Neither interval includes model reselection
+  or retraining variation. Run `python -B -m unittest tests.test_window_claims`
+  for synthetic checks including enumeration against ordered draws.
 
 ## Evaluate the frozen window choices on independent development data
 
@@ -49,7 +96,8 @@ Run `python -I -B tools/replay_public_probe.py` from the repository root with
 NumPy installed. The [numeric logs and field definitions](results/public_probe_2024/README.md)
 cover clean inputs and seven changes to the first eight frames. The output
 compares shuffle damage with the gain from retraining, conditional on the
-selected seed 2024 checkpoints. Independent evaluation is still pending.
+selected seed 2024 checkpoints. See the independent development and held-out
+sections above for the subsequent evaluations across all three seeds.
 
 ## Replay public development checkpoint selection
 
@@ -95,6 +143,11 @@ benchmarks or measuring benchmark performance. The adapter lives in
 reproduction instructions follow below.
 
 ## Pilot and data preparation
+
+The remaining sections preserve the stage-specific commands, access
+boundaries and environment requirements of the earlier implementations.
+Historical download or calibration status refers to the indicated stage.
+Use the numerical replay above to reproduce the final tables and plots.
 
 A3 bootstrap checks, A4 synthetic-fixture record interfaces, B1 deterministic
 synthetic-video generation, B2 occlusion-pair generation, B5 E1 analytic
