@@ -3522,3 +3522,29 @@ no training, sample selection or aggregation across videos. Run
 `python -B -m unittest tests.test_device_metrics` for the CPU comparison to
 a NumPy two-dimensional filter. These CPU tests do not establish hardware
 equivalence or GPU performance.
+
+## Input integrity checks
+
+`temporal_review.input_audit` provides model-free readers for time-major
+uint8 arrays and for KTH annotations and clips. The caller supplies approved
+local inputs, expected identities, and historical digest records. Inspect
+the full ZIP inventory first and read only the selected members. Derive
+the expected window order from annotations before decoding. One-based
+inclusive segments use stride 20. Segment digests cover the full segment,
+including the final frames left over after windowing. Pixel digests use
+little-endian float32 in time, channel, row and column order.
+
+`temporal_review.input_identity.audit_identity(expected, rows, prior)`
+requires the complete ordered sample IDs. Counts compare like fields
+(whole clip, protected suffix and future) within one dataset. A connected
+component is labeled by its smallest row index. Components report exact
+matches only. They cannot establish that unpublished source images or
+trajectories are independent. Keep all records and inspect hold flags
+before using any data. A successful file check gives no scoring permission.
+
+Run the artificial tests without any dataset or GPU using NumPy and the
+standard library from the repository root.
+
+```bash
+python -B -m unittest tests.test_input_identity tests.test_input_audit
+```
