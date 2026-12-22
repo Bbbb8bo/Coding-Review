@@ -1,0 +1,111 @@
+{
+  "batch": 8,
+  "candidates": [
+    0,
+    150,
+    300,
+    450,
+    600,
+    750,
+    900,
+    1050,
+    1200,
+    1350,
+    1500,
+    1650,
+    1800,
+    1950,
+    2100,
+    2250,
+    2400,
+    2550,
+    2700,
+    2850,
+    3000
+  ],
+  "config_sha256": "19b2c88d7ea44cd305aa5b8dd48148817af2a93994a733af874c70947539377c",
+  "datasets": {
+    "KTH": {
+      "file": "KTH-order.u16le",
+      "mean": 0.5429430745085617,
+      "multiplicity": [
+        [
+          7,
+          3320
+        ],
+        [
+          8,
+          95
+        ]
+      ],
+      "n_select": 1657,
+      "n_train": 3415,
+      "order": "77b9cfef06bfcbeb3405da9a025e449c53e36887f7ea262a24ccc5da11549a47",
+      "select_ids": "044e901d2be5d4ec9b177a285ee4e5ec19c7a9dc846167fd8049f28dd3f4eb8c",
+      "train_ids": "4e5737724926e9838d3fc9ed63a860d6414d1b095e658b5e69425ea5e97e45b5",
+      "units": 4
+    },
+    "MovingMNIST": {
+      "file": "MovingMNIST-order.u16le",
+      "mean": 0.0470322078074773,
+      "multiplicity": [
+        [
+          46,
+          64
+        ],
+        [
+          47,
+          448
+        ]
+      ],
+      "n_select": 65,
+      "n_train": 512,
+      "order": "c6418d0cbcefae2261ef37be080016b58079d74b3b68d7e45eb4a459e933d9fc",
+      "select_ids": "793da28744ac3096017d96290948bed9d912b594fe19bb895c86edffb4fcefd2",
+      "train_ids": "bb72ad4b0aeb3d2a208fdc5473173b92935be29a2f09e1c1829553aca20c4002",
+      "units": 63
+    }
+  },
+  "reference": {
+    "KTH/convlstm/10": {
+      "state": "b22f62d8a8402aa6efccdbabc8501edbd181112f5c75d4e50bf84e4f5d179c53",
+      "step": 2850
+    },
+    "KTH/convlstm/2": {
+      "state": "74936fb7e22650b121cbd4949385fe45b6d81ae2fa263566820f2df3c4448e01",
+      "step": 2850
+    },
+    "KTH/simvp_lite_v1/10": {
+      "state": "a5d6908eace7fef1ef9a49c84ee808e9eedb0f22f75d4532c931c47a38bb7281",
+      "step": 3000
+    },
+    "KTH/simvp_lite_v1/2": {
+      "state": "7bdea341db4034c688f521c71bbbe57b8fc39da443bff0971608e580655c48cc",
+      "step": 2700
+    },
+    "MovingMNIST/convlstm/10": {
+      "state": "88b5b6040790b433c8ba74ca6a140e66200993419e44c628f186bc5721abdda5",
+      "step": 3000
+    },
+    "MovingMNIST/convlstm/2": {
+      "state": "f16cb4bbbbb0a63ef8fdca7a29eac87c09f779cc4a736078c34fde803658addf",
+      "step": 3000
+    },
+    "MovingMNIST/simvp_lite_v1/10": {
+      "state": "02dfa0001c76643e3ecc6c3f99173f4ed5b25b268166ca2104f305ea64bf8d36",
+      "step": 1950
+    },
+    "MovingMNIST/simvp_lite_v1/2": {
+      "state": "5a0cce48527e5b4611488b12c6801985e2281832be1f2b169d10d3aac0a9079e",
+      "step": 1200
+    }
+  },
+  "seed": 2026,
+  "server_init": {
+    "KTH/convlstm": "9ff3e9d6229ac4d0c9e76bf2b03e43f90cf7b2d5b459fd800a40a4bcac4dc901",
+    "KTH/simvp_lite_v1": "badc5b958ddf40a8c112c25d111cb1bea3c0f9d0cc0197918f76b2d44bb2254f",
+    "MovingMNIST/convlstm": "cc5cb7350f33cd0e15c6b13b9131898edbf86829e9cb223abea8a39c5b08f538",
+    "MovingMNIST/simvp_lite_v1": "ee23e4ae92a14fd835e90621f9808f24b9bdb93971b1a014c01abc012b4b2e4d"
+  },
+  "steps": 3000
+}

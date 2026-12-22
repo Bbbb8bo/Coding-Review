@@ -93,7 +93,8 @@ def rng(device):
     return torch.get_rng_state(), (torch.cuda.get_rng_state(device) if device.type == "cuda" else None)
 
 
-def train_case(spec, train, select, order, required_init, folder, device, *, interval=150):
+def train_case(spec, train, select, order, required_init, folder, device, *, interval=150,
+               initial_state=None):
     need(type(interval) is int and interval > 0 and len(order) > 0 and len(order) % (8 * interval) == 0, "budget")
     for (rows, a), role in ((train, "train"), (select, "select")):
         need(len(a) == len(rows) > 0 and all(r["dataset"] == spec.dataset and r["role"] == role
@@ -105,6 +106,8 @@ def train_case(spec, train, select, order, required_init, folder, device, *, int
     np.random.seed(spec.seed)
     torch.manual_seed(spec.seed)
     net = Predictor(spec)
+    if initial_state is not None:
+        net.load_state_dict(initial_state, strict=True)
     need(state_hash(net) == required_init, "unexpected initial weights")
     net.to(device).train()
     opt = optimizer_for(net)

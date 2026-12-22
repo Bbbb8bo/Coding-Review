@@ -1,0 +1,4 @@
+# Original Linux training stack. Install torch via the cu128 index first.
+torch==2.8.0
+numpy==2.3.2
+imageio-ffmpeg==0.8.2
