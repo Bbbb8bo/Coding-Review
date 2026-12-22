@@ -3495,3 +3495,16 @@ actions and error arrays before aggregation. This function cannot detect
 the same omission in two lists derived from the same incomplete export.
 Run `python -B -m unittest tests.test_kth_profiles` for artificial examples.
 These fixtures contain no benchmark scores or videos.
+
+### Memory-bounded paired policy replay
+
+Use `temporal_review.paired_policy_replay.replay_policies` to independently
+check the four clean-window risks, gains, intervals and hypothetical costs
+from numerical arrays. Pass float64 MSE in shape `[clips, 2, 10]`, contiguous
+integer unit labels starting at zero, an input-derived Boolean motion mask,
+and the frozen selection signal and selection copy MSE. The input columns
+are short then long. Output vectors use short, long, shuffle and motion order.
+The 2,000 paired unit bootstrap draws use seed 731 and bounded chunks. Each
+draw chooses its own better global fixed reference. The main rule uses a
+strict 5% threshold and no penalty. The cost curve varies both the threshold
+and the penalty. Run `python -B -m unittest tests.test_paired_policy_replay`.
