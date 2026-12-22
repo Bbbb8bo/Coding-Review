@@ -1,5 +1,13 @@
 # Coding-Review
 
+## Evaluate the frozen window choices on independent development data
+
+Run `python -I -B tools/replay_independent.py` with NumPy to reproduce the
+12 paired comparisons from [per-frame errors](results/public_independent/README.md).
+Use `--json` for all four policies, paired uncertainty, training-seed summaries,
+the threshold checks and cost curves. The input-only rules below precede
+the independent scores. The official test splits remain separate.
+
 ## Reconstruct the four window choices
 
 Run `python -I -B tools/freeze_policy.py` to reconstruct the

@@ -1,0 +1,8 @@
+{
+  "export_receipt_sha256": "307444983026dc5a74fed46874289da793c518fdd8c7d2f22dbc2410a4c96763",
+  "file": "paired_errors.csv.gz",
+  "rows": 20364,
+  "rules_sha256": "7e8e32b87c4650e6586e2c1c57aea0648b795523d5357eb2f6f6e01200b495ca",
+  "scope": "independent development",
+  "sha256": "7a37e87b7a80765b90c2e2fd56b8397cfc00ffdc9f3eb14effd1b92286f73dc1"
+}
