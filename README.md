@@ -1,5 +1,14 @@
 # Coding-Review
 
+## Rebuild the held-out tables and figures
+
+Use a fresh Python 3.13 environment, install `requirements-replay.txt` and run
+`python -I -B tools/replay_heldout.py --out runs/reproduction --plots`.
+This reconstructs eight tables and three figures from per-frame numerical logs
+for Moving MNIST and KTH. No GPU, videos or weights are needed. See the
+[log schema, smoke tests and reproduction instructions](results/public_heldout/README.md).
+Choose a new output directory for each run.
+
 ## Evaluate the frozen window choices on independent development data
 
 Run `python -I -B tools/replay_independent.py` with NumPy to reproduce the
