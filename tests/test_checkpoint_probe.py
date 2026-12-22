@@ -59,6 +59,24 @@ class CheckpointTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 checkpoint_errors(model, self.frames, self.rows, self.primary)
 
+    def test_training_seed_does_not_reseed_permutations(self):
+        for seed in (2025, 2026):
+            for width in (2, 10):
+                model = FirstAndLast(width)
+                model.spec.seed = seed
+                actual = checkpoint_errors(model, self.frames, self.rows, self.primary, train_seed=seed)
+                columns = slice(0, 1) if width == 2 else slice(1, None)
+                for label, values in zip(("mse", "mae"), actual, strict=True):
+                    np.testing.assert_array_equal(values, self.primary[label][:, columns])
+
+    def test_rejects_cross_seed_or_malformed_seed_before_scoring(self):
+        model = FirstAndLast(10)
+        model.spec.seed = 2026
+        for seed in (2024, 2025, 2026.0, True, "2026", 2027):
+            with self.subTest(seed=seed), self.assertRaises(ValueError):
+                checkpoint_errors(model, self.frames, self.rows, self.primary, train_seed=seed)
+        self.assertEqual(model.calls, 0)
+
     def test_incomplete_last_batch_keeps_zero_changes(self):
         final = {k: v[-1:] for k, v in self.primary.items()}
         for y in checkpoint_errors(FirstAndLast(10), self.frames[-1:], self.rows[-1:], final):
