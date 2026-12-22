@@ -32,6 +32,8 @@ PINS = {
     "context": "96d2826661b1bcfe99f0e75081bc6a504471c389c5f4052088f45cc66cc8a1fe",
     "primary_2025": "e0839f4019fd7269c7b19886669e1ab7135559ba31bface1cfbc773112737ee4",
     "primary_2026": "6466e8085df6a55191dfd8f21278599fbbcd0eff08f8c0b6acda90f75f517c9b",
+    "secondary_2025": "34e7341a28a68d241479250deaa2b6feb4c577f933c5c2f969525ac1f2bbae5f",
+    "secondary_2026": "8956596b080d1b11e89b7e2b5552a4f94ae1f346fdf37ba433b6ec62e99e8926",
 }
 
 
@@ -238,8 +240,6 @@ def main():
     parser.add_argument("--all-roles", action="store_true", help="include budget and checkpoint sensitivity")
     parser.add_argument("--json", action="store_true", help="include intervals, seed summaries and diagnostics")
     args = parser.parse_args()
-    if args.all_roles and "secondary_2026" not in PINS:
-        parser.error("Additional checkpoint logs are pending verification. Use the primary replay.")
     report = replay(all_roles=args.all_roles)
     if args.json:
         print(json.dumps(report, allow_nan=False))

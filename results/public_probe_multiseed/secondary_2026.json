@@ -1,0 +1,158 @@
+{
+  "anchor": [
+    "2be94d3473a779ae430d55cd910eb8bb6feb01c83ac76a61ce274e76d18620c9",
+    "db9bf165aa1efaa66d3602c0048b768b297a0702e865187b4e51c5bf02c0e41a"
+  ],
+  "checkpoints": [
+    [
+      1,
+      1350
+    ],
+    [
+      1,
+      1500
+    ],
+    [
+      2,
+      1050
+    ],
+    [
+      2,
+      1350
+    ],
+    [
+      2,
+      1500
+    ],
+    [
+      2,
+      1950
+    ],
+    [
+      2,
+      2100
+    ],
+    [
+      3,
+      1200
+    ],
+    [
+      3,
+      1500
+    ],
+    [
+      3,
+      2700
+    ],
+    [
+      3,
+      3000
+    ],
+    [
+      4,
+      1500
+    ],
+    [
+      4,
+      3000
+    ],
+    [
+      5,
+      1350
+    ],
+    [
+      5,
+      1500
+    ],
+    [
+      5,
+      2550
+    ],
+    [
+      5,
+      3000
+    ],
+    [
+      6,
+      1350
+    ],
+    [
+      6,
+      1500
+    ],
+    [
+      6,
+      3000
+    ],
+    [
+      7,
+      1200
+    ],
+    [
+      7,
+      1350
+    ],
+    [
+      7,
+      1500
+    ],
+    [
+      7,
+      3000
+    ],
+    [
+      8,
+      1200
+    ],
+    [
+      8,
+      1500
+    ],
+    [
+      8,
+      2550
+    ],
+    [
+      8,
+      2700
+    ]
+  ],
+  "clean": {
+    "2024": "70ddcae54bb8422c816596c2dffdce650c02f28c0f2d0e2b6534d3ace1c53b0c",
+    "2025": "1897ec13166a2108107aae916e1b7f650d1b7e67019ffb46a2685c8a69e55b10",
+    "2026": "72805388126a4f8fb6d34f7f88e74a1905b128b4d5b5a198dd927609249ef084"
+  },
+  "conditions": [
+    "short",
+    "long",
+    "shuffle1",
+    "shuffle2",
+    "shuffle3",
+    "shuffle4",
+    "shuffle5",
+    "reverse",
+    "fill"
+  ],
+  "context": "96d2826661b1bcfe99f0e75081bc6a504471c389c5f4052088f45cc66cc8a1fe",
+  "files": {
+    "secondary_2026.csv.gz": {
+      "rows": 122587,
+      "sha256": "188ec0dc5c520c243e881c0e927ea1189565f5d0d9fd173ed18b3cfc98b3fa8a"
+    }
+  },
+  "kind": "secondary",
+  "maximum_clean_difference": 2.0152099489134656e-08,
+  "permutation_base": 2024,
+  "runtime": {
+    "batch": 8,
+    "device": "cpu",
+    "layout": "channels_last",
+    "numpy": "2.3.5",
+    "python": "3.13.9",
+    "threads": 4,
+    "torch": "2.6.0+cu124"
+  },
+  "scope": "select",
+  "seed": 2026,
+  "training_return": "0e4adf8759c822e7a4b7cf9f0205ba72d803fe15f7f020f1d9ae9e128eee89d7"
+}

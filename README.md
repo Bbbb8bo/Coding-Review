@@ -8,6 +8,8 @@ intervals, policy losses, training-seed variation and subject-level checks.
 The [numeric logs and analysis notes](results/public_probe_multiseed/README.md)
 describe the two predictions formed from the first seed and checked on the
 two additional seeds. The same selection units are shared across seeds.
+Use `--all-roles` to include both update caps, the matched-time comparisons
+and all last-checkpoint controls. The 96 rows reuse 79 checkpoint pairs.
 
 ## Compare training budgets and checkpoint choices
 

@@ -5,6 +5,8 @@ Run the following from the repository root with Python 3.12 or 3.13 and NumPy. T
 ```sh
 python -I -B tools/replay_multiseed.py > primary.csv
 python -I -B tools/replay_multiseed.py --json > primary.json
+python -I -B tools/replay_multiseed.py --all-roles > all_roles.csv
+python -I -B tools/replay_multiseed.py --all-roles --json > all_roles.json
 python -B -m unittest tests.test_multiseed tests.test_replay_multiseed
 ```
 
@@ -22,6 +24,29 @@ Training seed 2024 informed both predictions. They concern SimVP-Lite at the bes
 - `selection.csv.gz` has 65 and 1,657 rows. Each row contains the dataset, clip position, unit index, action (−1 for Moving MNIST, otherwise an index into the action list), input motion, five groups of eight zero-based prefix indices and seven counts of changed pixels for shuffle 1 through 5, reverse and fill. A count of zero retains the row. The sampler in `temporal_review.history_probe.plans` uses the original sample identity. These numeric logs provide the sampled orders directly.
 - Each `primary_SEED.csv.gz` holds 30,996 rows keyed by case, update step, clip, unit and condition. The case number comes from the clean log of that seed. Conditions 0 and 1 are clean short and long, 2 through 6 are five shuffles, 7 is reverse and 8 fills old inputs with frame 8. Each row has ten full-frame MSE and ten MAE values in forecast order. A short checkpoint has only condition 0. A long checkpoint has conditions 1 through 8. The adjacent JSON lists ordered checkpoint keys and digests. Files use lossless round-tripping of float64 errors.
 - The CPU forward pass used float32 evaluation mode, gradients off, batches of eight including the final partial batch, channels-last model parameters and float64 differences and reductions. For a bound local checkpoint, use `temporal_review.checkpoint_probe.checkpoint_errors(..., train_seed=seed)` with the original ordered frames and matching batch references. Each clean MSE must agree with the corresponding original GPU value to within 0.000002 for every video and step.
+
+## Budget and checkpoint controls
+
+The 1,500 and 3,000 update caps refer to the same training chain. At each cap,
+`best` minimizes unrounded unit-weighted clean MSE for each window and
+`latest` uses the endpoint. For `time_best` and `time_latest`, first take
+the earlier of the two checkpoint availability times at that cap. Use the
+best or last eligible checkpoint within that common time. Earlier candidates
+break score ties. The primary condition is `3000,best`. Other rows retain
+their original roles even if they point to the same weights.
+
+The two `secondary_SEED.csv.gz` files have the same schema as the primary
+files. They add 23 checkpoints and 114,529 rows for seed 2025 and 28
+checkpoints and 122,587 rows for seed 2026. A reused checkpoint consumes
+exactly the same error array. Across seeds 2024, 2025 and 2026, respectively,
+the 32 roles per seed use 27, 23 and 29 distinct pairs. The paired changes
+in the JSON use the primary condition for the same dataset, model and seed
+as the reference. Compare times within a training seed.
+
+On KTH, the signed SimVP-Lite discrepancy reverses for the two time-matched
+3,000-update roles of seed 2025. Changing the intervention to prefix filling
+also reverses the primary sign for this model on KTH in all three seeds.
+These counterexamples limit claims about other budgets and interventions.
 
 ## Estimands and limits
 
