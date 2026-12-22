@@ -19,10 +19,12 @@ selected seed 2024 checkpoints. Independent evaluation is still pending.
 ## Replay public development checkpoint selection
 
 Run `python -I -B tools/replay_public_select.py` from the repository root
-with NumPy installed. Use `--json` for paired time budgets, end-of-training
-diagnostics and descriptive unit-level effects. The [selection logs and
-field definitions](results/public_select_2024/README.md) cover the clean
-seed 2024 development split only.
+with NumPy installed. The default training seed is [2024](results/public_select_2024/README.md).
+Use `--seed 2025` to replay the [second training seed](results/public_select_2025/README.md)
+on the same clean selection split. Add `--json` for paired time budgets,
+end-of-training diagnostics and descriptive unit-level effects. Both seeds
+reuse the same videos, so seed-to-seed differences measure training variation
+conditional on that split.
 
 ## Reproduce the synthetic development table
 

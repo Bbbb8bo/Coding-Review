@@ -35,6 +35,45 @@ class TestPublicSelectReplay(unittest.TestCase):
         self.assertEqual(flags, [("MovingMNIST", "simvp_lite_v1", "1500", "long"),
                                  ("KTH", "simvp_lite_v1", "3000", "long")])
 
+    def test_repeat_seed_selections(self):
+        logs = replay.ROOT / "results/public_select_2025"
+        report = replay.compute(logs, seed=2025)
+        expected = {
+            ("MovingMNIST", "convlstm"): ([2700, 3000], [2700, 2700]),
+            ("MovingMNIST", "simvp_lite_v1"): ([1500, 2400], [1500, 2400]),
+            ("KTH", "convlstm"): ([2700, 3000], [2700, 2400]),
+            ("KTH", "simvp_lite_v1"): ([3000, 3000], [3000, 2550]),
+        }
+        flags = set()
+        for (ds, family), (best, timed) in expected.items():
+            fit = report["data"][ds]["models"][family]
+            self.assertEqual(fit["1500"]["selected"]["best"], [1500, 1500])
+            self.assertEqual(fit["3000"]["selected"]["best"], best)
+            self.assertEqual(fit["3000"]["selected"]["time_best"], timed)
+            for cap, info in fit.items():
+                for side in ("short", "long"):
+                    if info[side]["budget_limited"]:
+                        flags.add((ds, family, cap, side))
+        self.assertEqual(flags, {("KTH", "convlstm", "1500", "short"),
+                                 ("KTH", "simvp_lite_v1", "3000", "long")})
+
+    def test_wrong_seed_and_manifest_rejected(self):
+        other = replay.ROOT / "results/public_select_2025"
+        for source, seed in [(other, 2024), (replay.LOGS, 2025)]:
+            with self.assertRaisesRegex(ValueError, "manifest digest"):
+                replay.load_tables(source, seed=seed)
+        for seed in (True, 2025.0, "2025", 0):
+            with self.assertRaisesRegex(ValueError, "unknown training seed"):
+                replay.load_tables(other, seed=seed)
+
+    def test_same_units_and_copy_reference_across_seeds(self):
+        second = replay.load_tables(replay.ROOT / "results/public_select_2025", seed=2025)
+        left, first_units = replay.decode_errors(self.tables[0], self.tables[-1])
+        right, second_units = replay.decode_errors(second[0], second[-1])
+        self.assertEqual(first_units, second_units)
+        for case in replay.COPY:
+            np.testing.assert_array_equal(left[case, 0], right[case, 0])
+
     def test_anonymous_unit_mapping_is_necessary(self):
         cases, train, ready, table = self.tables
         segments, units = replay.decode_errors(cases, table)

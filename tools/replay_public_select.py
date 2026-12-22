@@ -1,4 +1,4 @@
-"""Rebuild clean checkpoint comparisons on the seed 2024 selection split only."""
+"""Rebuild clean public development checkpoint comparisons for one training seed."""
 from __future__ import annotations
 
 import argparse
@@ -17,6 +17,10 @@ sys.path.insert(0, str(ROOT))
 from temporal_review.selection_replay import rebuild, review_pair, unit_scores
 
 LOGS = ROOT / "results/public_select_2024"
+MANIFEST_HASHES = {
+    2024: "70ddcae54bb8422c816596c2dffdce650c02f28c0f2d0e2b6534d3ace1c53b0c",
+    2025: "1897ec13166a2108107aae916e1b7f650d1b7e67019ffb46a2685c8a69e55b10",
+}
 SIZES = {"MovingMNIST": (65, 63), "KTH": (1657, 4)}
 BUDGETS = (1500, 3000)
 STEPS = tuple(range(0, 3001, 150))
@@ -41,9 +45,13 @@ def read_table(base, files, name, rows, header):
     return array
 
 
-def load_tables(base):
-    m = json.loads((base / "manifest.json").read_bytes())
-    require(m["scope"] == "clean select only" and m["train_seed"] == 2024, "scope")
+def load_tables(base, *, seed=2024):
+    require(type(seed) is int and seed in MANIFEST_HASHES, "unknown training seed")
+    raw = (base / "manifest.json").read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == MANIFEST_HASHES[seed], "selection manifest digest")
+    m = json.loads(raw)
+    require(m["scope"] == "clean select only" and m["train_seed"] == seed, "scope")
+    require(m["run_id"] == f"dpublic{seed}-4090d-01", "run identifier")
     require(m["copy_cases"] == {str(k): v for k, v in COPY.items()}, "copy binding")
     cases = m["cases"]
     require([c["case"] for c in cases] == list(range(1, 9)), "case numbers")
@@ -113,8 +121,8 @@ def contrast(a, b, index):
         out["leave_one_out_G"] = [mean(np.delete(g, j)) for j in range(len(g))]
     return out
 
-def compute(base=LOGS):
-    cases, train, ready, errors = load_tables(base)
+def compute(base=LOGS, *, seed=2024):
+    cases, train, ready, errors = load_tables(base, seed=seed)
     segments, units = decode_errors(cases, errors)
     tables, draws = {}, {}
     for cid, ds in COPY.items():
@@ -147,13 +155,14 @@ def compute(base=LOGS):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed", type=int, choices=sorted(MANIFEST_HASHES), default=2024)
     parser.add_argument("--json", action="store_true", help="include timing, diagnostics and unit summaries")
     args = parser.parse_args()
-    result = compute()
+    result = compute(ROOT / f"results/public_select_{args.seed}", seed=args.seed)
     if args.json:
         print(json.dumps(result, allow_nan=False, indent=2))
         return
-    print("Selection split only (seed 2024). Positive G favors 10 input frames.")
+    print(f"Selection split only (seed {args.seed}). Positive G favors 10 input frames.")
     print("dataset family cap steps_2/10 E2 E10 G G/E2 timed_G latest_G")
     for ds, info in result["data"].items():
         for family, budgets in info["models"].items():
