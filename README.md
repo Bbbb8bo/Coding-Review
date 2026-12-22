@@ -3548,3 +3548,25 @@ standard library from the repository root.
 ```bash
 python -B -m unittest tests.test_input_identity tests.test_input_audit
 ```
+
+## History-only motion measurements
+
+`temporal_review.history_only.audit_history(expected, batches)` checks a
+one-pass stream of independent history arrays. Supply an ordered list of
+`(clip_id, tail_sha256)` pairs and batches of `(ids, x)`, with IDs in
+the same order. Each `x` must own its memory, be C-contiguous and contain
+little-endian float32 values in [0, 1] with shape `[B, 10, 1, 64, 64]`.
+Copy the ten input frames before passing them to this interface. A slice
+can otherwise retain its full parent array, including targets.
+
+The function checks the last two frames against the supplied digest and
+returns one float64 motion measurement and one ten-frame history digest
+per clip. Motion is the mean absolute pixel difference between frames 8
+and 9 after converting both frames to float64, using zero-based indexing.
+Check the returned full-history digests against the frozen record when
+replaying decisions. Ownership checks alone cannot prove frame provenance.
+The test cases use only in-memory arrays.
+
+```bash
+python -B -m unittest tests.test_history_only
+```
