@@ -3478,3 +3478,20 @@ does not change the selected step. Each pair shares one policy decision.
 This verifies the numerical choices only. It cannot authenticate private
 checkpoint bytes or establish performance on unseen videos.
 Run `python -B -m unittest tests.test_training_matrix` for regression checks.
+
+### Nine-person KTH breakdown from paired error arrays
+
+`temporal_review.kth_profiles.kth_profiles` accepts a precommitted ordered
+clip list, the observed list, a float64 squared-error array shaped
+`[clips,9,10]`, an input-only boolean motion mask and the frozen shuffle
+window (2 or 10). Each list contains triples of clip ID, subject and action.
+The nine channels are short, long, five shuffles, reverse and fill. Only the
+five shuffles enter the mean perturbed error. The function checks coverage
+of all 54 subject/action combinations. It weights subjects equally and
+recomputes the better fixed window after each subject omission.
+
+The caller must independently bind the expected roster, row order, policy
+actions and error arrays before aggregation. This function cannot detect
+the same omission in two lists derived from the same incomplete export.
+Run `python -B -m unittest tests.test_kth_profiles` for artificial examples.
+These fixtures contain no benchmark scores or videos.
