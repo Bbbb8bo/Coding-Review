@@ -75,37 +75,133 @@ the retained steps and choices. Selection and development are distinct from
 the held-out clips. A forecast identifier in a log cannot establish pixel
 identity without access to the original frames.
 
-## Boundaries of raw-input reproduction
+## Independent rerun from public inputs
 
-Training used a separate environment with Python 3.12.3, PyTorch 2.8.0+cu128,
-NumPy 2.3.2 and a single RTX 4090 D. Full-precision training used a cap of
-3,000 updates, batch size eight and a clean validation check every 150 steps
-including step zero. The replay environment has no training dependency.
+The second route recomputes the **main public comparison**. The commands read
+local files and make no network requests. Keep the inputs and every output
+outside version control. The new run has its own checkpoints, errors, rules
+and manifest. Use the numerical replay above to verify the published paper.
+The optional rerun does not replace any of its logs.
 
-The repository currently exposes individual components for the steps below.
-A fresh checkout alone cannot regenerate the exact published training and
-scoring inputs end to end.
+### Supply the data
 
-* Moving MNIST uses a custom non-bouncing generator. The small generator
-  example is a fixture. The study used 512 train and 128 development clips.
-  Linked digit-image or trajectory sources form 498 training and 126 development
-  components. Splitting the latter gave 65 selection and 63 assessment clips.
-  Recreating the exact component partition and row order requires additional
-  preparation. The 10,000 evaluation videos have unknown digit identities.
-* KTH uses disjoint people for train, selection, assessment and evaluation
-  (8, 4, 4 and 9). The window counts are 3,415, 1,657, 1,634 and 3,568.
-  The upstream conversion from the action mirror, duplicate handling and
-  exclusion of one out-of-range annotated segment need the original
-  preparation procedure. Five action archives lack a verified original hash.
-* [public_loader.py](temporal_review/public_loader.py) checks a fixed
-  manifest for four train/selection arrays and their row indexes. It does
-  not build them. The schedule and trainer need this input, the exact
-  initialization and the run configuration. The raw bundle and checkpoint
-  files are outside the numerical release.
-* Regenerating per-frame errors also needs the history and target preparation,
-  frozen identities, motion values, permutation assignments, weights and the
-  complete scoring entry point. The release contains realized decisions and
-  errors. It cannot recover every original input assignment from those errors.
+* Save [MNIST train images](https://ossci-datasets.s3.amazonaws.com/mnist/train-images-idx3-ubyte.gz)
+  and [train labels](https://ossci-datasets.s3.amazonaws.com/mnist/train-labels-idx1-ubyte.gz)
+  without decompressing them in `inputs/mnist/`. Keep the original filenames.
+  The generator checks the IDX payloads and compressed digests.
+* Save the [KTH mirror](https://www.kaggle.com/datasets/vafaeii/kth-action-recognition-dataset)
+  v313 as `inputs/kth.zip` (1,152,840,239 bytes, SHA-256
+  `9d4d2a63428a85ab4fc4e9a6e01ff6b139d255a5ac3408e0f7a974ef21f76290`).
+  Use the unchanged archive containing 599 AVI files under six action folders
+  and `00sequences.txt`. The [KTH source](https://www.csc.kth.se/cvap/actions/)
+  gives the research terms and attribution to Schuldt, Laptev and Caputo.
+  The 64 development boxing files from the original action archive matched
+  the mirror byte for byte. Use only one copy. Other actions lack independently
+  verified official digests. The [source index](configs/public-v2/kth-sources.json)
+  gives AVI SHA-256, decoded length and kept window count by key.
+* For scoring, save the [author's Moving MNIST test file](https://www.cs.toronto.edu/~nitish/unsupervised_video/mnist_test_seq.npy)
+  as `inputs/mnist_test_seq.npy` (819,200,096 bytes, SHA-256
+  `c2a3e8d3939c001ab77bf543f130157424efa486bb4d0974d2cebb773b13f8b3`).
+  The layout is time-major uint8. Digit-source identities are unknown.
+  The training generator is local, non-bouncing and subject to source exclusions.
+  It does not reproduce the author's training or evaluation distribution.
 
-Raw benchmark pixels, credentials, training checkpoints and personal records
-are excluded from the numerical release.
+### Fit and select
+
+The reference server used Python 3.12.3, Linux, PyTorch 2.8.0+cu128,
+NumPy 2.3.2 and one RTX 4090 D. The development decoder used the pinned
+imageio-ffmpeg wheel. Decoder and device differences can affect output.
+Use a new environment. The following commands assume a POSIX shell.
+For CPU experiments use the CPU torch wheel and replace each device argument
+with `cpu`. Native GPU training can take over an hour for all three seeds.
+Leave ample space for working files, including over 4 GiB of temporary
+held-out arrays, 1.73 GiB of development arrays and all 504 checkpoints.
+
+```sh
+python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements-public.txt
+python -m pip check
+python -B -m unittest tests.test_public_components tests.test_public_reproduction tests.test_reproduce_public
+python -I -B tools/reproduce_public.py prepare --raw inputs --out runs/bundle
+for seed in 2024 2025 2026
+do
+  python -I -B tools/reproduce_public.py train --bundle runs/bundle --seed "$seed" --device cuda:0 --out "runs/fits/$seed" || exit 1
+done
+```
+
+The preparation stage checks the ZIP bytes but decodes only training and
+development members. It omits the missing person13 handclapping d3 recording
+and skips the entire 246–370 annotation of person01 boxing d4, which has only
+305 frames. It keeps non-overlapping complete 20-frame windows inside each
+annotation. Subjects 11–18 train, 20/23/24/25 select, 01/04/19/21 are reserved,
+and 02/03/05/06/07/08/09/10/22 evaluate. The corresponding window counts are
+3,415 / 1,657 / 1,634 / 3,568.
+
+For Moving MNIST, 512 training and 128 development samples give 498 and 126
+components by shared digit image or individual path. The development components
+split into 65 selection and 63 reserved clips. Reserved clips in both datasets
+are counted and excluded from the training bundle. The original split digest
+is a protocol identifier. All four train/selection arrays and row indexes must
+independently reproduce the locked bundle digest
+`677be137c0f5625fc317776feceafc3258e08ce8f2032d04a9057e5ddd20f673`.
+A mismatch stops the run before fitting. Keep failed directories for inspection
+and use a new destination for a subsequent run.
+
+Each seed runs eight independent fits from the [public configurations](configs/public-v2).
+The original config hash identifies the historical fit. Each portable JSON
+also has its own pinned digest. The paired windows share the initial parameter
+digest and sample order. Some torch builds round the uniform ConvLSTM
+initialization twice. The entry point can reconstruct the single-round values
+from the same CPU random stream, subject to the original digest check. All
+initial-state comparisons happen before optimization. Batch size is eight.
+The 21 candidates are step 0 and every 150 updates through 3,000. Minimum
+unit-weighted clean selection MSE wins, with earlier step breaking ties.
+Each seed stores raw training journals, per-clip errors, checkpoints, and
+CPU selection probes in short, long, five shuffle, reverse, fill, copy order.
+
+### Score once and summarize
+
+```sh
+python -I -B tools/reproduce_public.py score --raw inputs --bundle runs/bundle --fits runs/fits --device cuda:0 --out runs/fresh-logs
+python -I -B tools/reproduce_public.py summarize --logs runs/fresh-logs --digest "$(sha256sum runs/fresh-logs/manifest.json | cut -d' ' -f1)" --out runs/fresh-tables
+```
+
+Save the digest printed by `score` and compare it with the manifest before
+moving the rerun. The last command can take this saved value directly.
+Inspect `fit-comparison.json` for agreement of each chosen step and model
+state with the original 24. Even when a seed diverges, its new measurements
+remain a separate replication. Check `rules.json`, `lock.json` and the two
+action records before interpreting a discrepancy. The score stage derives
+motion and five prefix permutations solely from histories and identities.
+It writes all choices for both datasets before reading any cached target
+for scoring. Copy and two-frame Horn–Schunck flow run on the CPU. Forecast
+metrics retain all ten horizons. The new logs use the same CSV column order
+and paired reductions as the numerical archive. The action files contain
+dataset identifiers and should stay local.
+
+The checked development evidence includes source partition and order agreement,
+all 24 initial states, and small CPU fixtures through checkpoint loading,
+paired decisions, prediction, per-frame transport and unit aggregation. A full
+fresh decode, refit and evaluation with these new commands has not been run.
+The historical assessment split, synthetic experiments and timing study remain
+separate numerical replays. No bitwise agreement across hardware is assumed.
+
+### Retrospective cost and direct-selection checks
+
+```sh
+python -I -B tools/compare_selection_cost.py --out runs/direct
+python -I -B tools/replay_fixture_timing.py
+```
+
+Run these with the numerical environment. In `selection.csv`, compare the
+shuffle signal and clean gain to the same 5% of selection copy MSE. Also
+report the strict zero threshold for direct selection. All test regrets
+are unpriced percentages of test short risk. A short probe with a reduced
+cap is only a decision aid. If it selects short, the evaluated model is
+still the original full-budget fit. Ready times include optimization and
+candidate evaluation up to the cap. The long fit is common. These times
+do not include measuring the shuffle diagnostic. Timings on artificial
+inputs are reported separately.
+`kth_clean_reselection.csv` omits one selection person at a time, reselects
+**both** checkpoints on the other three and recomputes the clean decision.
+It contains no new shuffle evaluations or held-out predictions.

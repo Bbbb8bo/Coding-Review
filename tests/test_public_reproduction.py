@@ -79,7 +79,12 @@ class DevelopmentTests(unittest.TestCase):
                                  list(zip(*toy("train", 2))) + list(zip(*toy("select", 2))), sizes)
 
     def test_kth_absolute_start_and_annotated_overrun(self):
-        self.assertEqual(len(data.subject_roles()), 383)
+        roles, index = data.subject_roles(), data.source_map()
+        self.assertEqual(len(roles), 383)
+        self.assertNotIn("person13_handclapping_d3", index)
+        self.assertEqual(sum("_boxing_" in k for k in index), 64)
+        for role, size in (("train", 3415), ("select", 1657), ("assess", 1634)):
+            self.assertEqual(sum(index[k][2] for k in roles if roles[k] == role), size)
         def ann(person, start, end):
             key = person + "_boxing_d4"
             seg = kth_io.KthSegment(person, "boxing", "d4", key, 3, start, end,

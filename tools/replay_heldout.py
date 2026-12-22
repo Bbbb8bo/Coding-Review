@@ -41,8 +41,13 @@ def profiles(units, actions, mse, long_mask, window):
 
 def compute(inputs, rules):
     require(file_hash(rules) == RULES, "selection rule file changed")
+    return summarize(batches(inputs, rules, MANIFEST))
+
+
+def summarize(stream):
+    """Share reductions with independent reruns while preserving the archive checks."""
     results, references = {}, {}
-    for rule, u, action, motion, base, x in batches(inputs, rules, MANIFEST):
+    for rule, u, action, motion, base, x in stream:
         ds = rule["dataset"]
         tag = f"{ds}_{rule['family']}_{rule['seed']}"
         if ds not in references:

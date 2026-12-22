@@ -83,6 +83,16 @@ def windows(ann, role, frames):
             yield describe("KTH", role, name, ia.subject(key), start + 9, ann.action, clip), clip
 
 
+def source_map():
+    path = Path(__file__).resolve().parents[2] / "configs/public-v2/kth-sources.json"
+    guard(file_hash(path) == "0101daa1de37036b7cacc6d83ebadee4518b4bf6df2267007e55d02188a780f0",
+          "source index")
+    sources = json.loads(path.read_bytes())
+    guard(set(sources) == set(subject_roles()) and len({x[0] for x in sources.values()}) == 383,
+          "unique source videos")
+    return sources
+
+
 def kth_sequences(path, *, heldout):
     verify(path, 1152840239, KTH_ZIP)
     decoder = kth_io.ImageioFfmpegDecoder()
@@ -93,6 +103,7 @@ def kth_sequences(path, *, heldout):
         table = ia.annotations(table_file)
         test_members = ia.inventory(archive, table)
         roles = dict.fromkeys(test_members, "test") if heldout else subject_roles()
+        references = {} if heldout else source_map()
         video = Path(tmp) / "clip.avi"
         for key in sorted(roles):
             ann = table.files[key]
@@ -105,7 +116,14 @@ def kth_sequences(path, *, heldout):
                   and len(frames) == info.frame_count, "KTH decode")
             if heldout:
                 guard(len(frames) == ia.avi_header(raw), "test header")
-            yield from windows(ann, roles[key], frames)
+            else:
+                guard([ia.digest(raw), len(frames)] == references[key][:2], "source or decoder")
+            n = 0
+            for record in windows(ann, roles[key], frames):
+                n += 1
+                yield record
+            if not heldout:
+                guard(n == references[key][2], "KTH window count")
 
 
 def test_sequences(ds, root):
@@ -126,6 +144,7 @@ def write_block(out, dataset, records, sizes):
             writers[role] = np.lib.format.open_memmap(
                 out / f"{ds}-{role}.npy", mode="w+", dtype="<f4", shape=(n, 20, *FRAME))
             indexes[role] = []
+    assess_count, assess_units = 0, set()
     for r, x in records:
         role, name = r["role"], r["sample_id"]
         guard(r["dataset"] == dataset and name not in seen, "sample identity")
@@ -133,12 +152,17 @@ def write_block(out, dataset, records, sizes):
         for k in ("unit", "source_sha256", "protected_tail_sha256", "target_sha256"):
             guard(owners.setdefault((k, r[k]), role) == role, "role overlap " + k)
         if role == "assess":
+            assess_count += 1
+            assess_units.add(r["unit"])
             continue
         rows = indexes[role]
         guard((not rows or name > rows[-1]["sample_id"]) and len(rows) < len(writers[role]),
               "development order")
         writers[role][len(rows)] = x
         rows.append(dict(r, position=len(rows)))
+    if sizes == SIZE:
+        expected = (63, 63) if dataset == "MovingMNIST" else (1634, 4)
+        guard((assess_count, len(assess_units)) == expected, "reserved development set")
     for role, rows in indexes.items():
         guard((len(rows), len({r["unit"] for r in rows})) == sizes[dataset, role], "coverage")
         writers[role].flush()

@@ -11,8 +11,10 @@ equalize elapsed time, active parameters or convergence.
 For the final results, start with **Rebuild the held-out tables and figures**.
 The development, training and early pilot sections document different steps.
 The archived numerical replay is self-contained after installing its pinned
-dependencies. Training and scoring from pixels require separate data,
-checkpoints and preprocessing. No experiment in this replay reads images.
+dependencies. For a separate rerun from benchmark files, use the
+[public input, paired training and scoring commands](REPRODUCIBILITY.md#independent-rerun-from-public-inputs).
+The new runner writes its own logs. It has been exercised on artificial data.
+The archived replay reads only numerical evidence.
 
 The public benchmarks are the author's Moving MNIST test videos with a
 custom non-bouncing training generator, and a subject-disjoint KTH protocol.
@@ -34,7 +36,7 @@ Choose a new output directory for each run.
 
 To generate the six LaTeX tables after that replay, run
 `python -I -B tools/render_window_tables.py --replay runs/reproduction --out runs/tables`.
-See the [figure sources, table commands and raw-input reproduction limits](REPRODUCIBILITY.md).
+See the [figure sources, table commands and rerun scope](REPRODUCIBILITY.md).
 The numerical release starts from archived forecast errors. The complete path from
 raw videos to these errors still needs additional preparation and scoring code.
 
