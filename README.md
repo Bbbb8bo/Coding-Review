@@ -32,6 +32,12 @@ for Moving MNIST and KTH. No GPU, videos or weights are needed. See the
 [log schema, smoke tests and reproduction instructions](results/public_heldout/README.md).
 Choose a new output directory for each run.
 
+To generate the six LaTeX tables after that replay, run
+`python -I -B tools/render_window_tables.py --replay runs/reproduction --out runs/tables`.
+See the [figure sources, table commands and raw-input reproduction limits](REPRODUCIBILITY.md).
+The numerical release starts from archived forecast errors. The complete path from
+raw videos to these errors still needs additional preparation and scoring code.
+
 ### Check the limits of aggregate claims
 
 Run `python -I -B tools/check_window_claims.py` in the same environment.
