@@ -3465,3 +3465,16 @@ Training seeds also control initialization. The history shuffle seed stays
 at 2024 across models and runs. To check all six orders against the frozen
 little-endian uint16 byte digests, run
 `python -B -m unittest tests.test_public_schedule`.
+
+### Audit paired checkpoint selection from logs
+
+Run `python -B tools/verify_training_matrix.py` to print a 24-row CSV.
+NumPy and the checked-in training and selection logs suffice. Each run
+has 3,000 updates and 21 candidates including initialization. The script
+rebuilds ten-horizon MSE with equal weight per selection unit, breaks ties
+by earlier step, and checks both windows against the saved decision rules.
+The last-300-update flag marks a relative improvement above 5%. A flag
+does not change the selected step. Each pair shares one policy decision.
+This verifies the numerical choices only. It cannot authenticate private
+checkpoint bytes or establish performance on unseen videos.
+Run `python -B -m unittest tests.test_training_matrix` for regression checks.
