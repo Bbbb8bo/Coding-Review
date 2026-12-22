@@ -57,9 +57,35 @@ class TestPublicSelectReplay(unittest.TestCase):
         self.assertEqual(flags, {("KTH", "convlstm", "1500", "short"),
                                  ("KTH", "simvp_lite_v1", "3000", "long")})
 
+    def test_seed_2026_preserves_endpoint_reversals(self):
+        logs = replay.ROOT / "results/public_select_2026"
+        report = replay.compute(logs, seed=2026)
+        expected = {
+            ("MovingMNIST", "convlstm"): ([1350, 1350], [3000, 3000], [3000, 1950]),
+            ("MovingMNIST", "simvp_lite_v1"): ([1200, 1500], [1200, 1950], [1200, 1950]),
+            ("KTH", "convlstm"): ([1350, 1350], [2850, 2850], [2850, 2550]),
+            ("KTH", "simvp_lite_v1"): ([1500, 1200], [2700, 3000], [2700, 2550]),
+        }
+        flags = set()
+        for (ds, family), (mid, best, timed) in expected.items():
+            fit = report["data"][ds]["models"][family]
+            self.assertEqual(fit["1500"]["selected"]["best"], mid)
+            self.assertEqual(fit["3000"]["selected"]["best"], best)
+            self.assertEqual(fit["3000"]["selected"]["time_best"], timed)
+            for cap, info in fit.items():
+                for side in ("short", "long"):
+                    if info[side]["budget_limited"]:
+                        flags.add((ds, family, cap, side))
+        self.assertEqual(flags, {("KTH", "convlstm", "3000", "long")})
+        secondary = report["data"]["KTH"]["models"]["convlstm"]["1500"]["roles"]
+        self.assertGreater(secondary["best"]["G"], 0)
+        self.assertLess(secondary["latest"]["G"], 0)
+        self.assertLess(secondary["time_latest"]["G"], 0)
+
     def test_wrong_seed_and_manifest_rejected(self):
         other = replay.ROOT / "results/public_select_2025"
-        for source, seed in [(other, 2024), (replay.LOGS, 2025)]:
+        third = replay.ROOT / "results/public_select_2026"
+        for source, seed in [(other, 2024), (replay.LOGS, 2025), (third, 2025), (other, 2026)]:
             with self.assertRaisesRegex(ValueError, "manifest digest"):
                 replay.load_tables(source, seed=seed)
         for seed in (True, 2025.0, "2025", 0):
@@ -67,12 +93,14 @@ class TestPublicSelectReplay(unittest.TestCase):
                 replay.load_tables(other, seed=seed)
 
     def test_same_units_and_copy_reference_across_seeds(self):
-        second = replay.load_tables(replay.ROOT / "results/public_select_2025", seed=2025)
         left, first_units = replay.decode_errors(self.tables[0], self.tables[-1])
-        right, second_units = replay.decode_errors(second[0], second[-1])
-        self.assertEqual(first_units, second_units)
-        for case in replay.COPY:
-            np.testing.assert_array_equal(left[case, 0], right[case, 0])
+        for seed in (2025, 2026):
+            with self.subTest(seed=seed):
+                tables = replay.load_tables(replay.ROOT / f"results/public_select_{seed}", seed=seed)
+                right, units = replay.decode_errors(tables[0], tables[-1])
+                self.assertEqual(first_units, units)
+                for case in replay.COPY:
+                    np.testing.assert_array_equal(left[case, 0], right[case, 0])
 
     def test_anonymous_unit_mapping_is_necessary(self):
         cases, train, ready, table = self.tables
