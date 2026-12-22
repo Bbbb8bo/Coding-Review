@@ -13,7 +13,8 @@ python -m pip check
 python -I -B tools/replay_heldout.py --out runs/reproduction --plots
 python -I -B tools/render_window_tables.py --replay runs/reproduction --out runs/tables
 python -I -B tools/check_window_claims.py
-python -B -m unittest tests.test_window_tables
+python -I -B tools/check_selection_signal.py --replay runs/reproduction
+python -B -m unittest tests.test_window_tables tests.test_selection_signal
 ```
 
 The input is [per-frame numerical evidence](results/public_heldout/README.md).
@@ -47,6 +48,13 @@ They are retrospective. At a hypothetical charge the choice threshold varies
 with the charge. In the main evaluation the fixed threshold is 5% of selection
 copy MSE and the charged cost is zero. Secondary outcomes do not replace the
 ten-step MSE. Deterministic copy and flow are each measured once per dataset.
+
+The [fixed-fit selection check](tools/check_selection_signal.py) compares the
+retrospective threshold partitions with an ordering using copy risk alone.
+It also removes each KTH selection person from both the shuffle and copy
+averages while leaving the chosen checkpoints intact. This is a sensitivity
+analysis of the signal. It does not repeat checkpoint selection or change any
+test decision. The independent development logs have clean predictions only.
 
 ## Independent checks on prior steps
 

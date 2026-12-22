@@ -35,7 +35,7 @@ def overview():
     text(29, 33, "1    Fit each context separately", 12, INK, True)
     text(29, 60, "Same model family, training seed and targets")
     text(29, 82, "Up to 3,000 updates per fit. Select each")
-    text(29, 102, "checkpoint on development data.")
+    text(29, 102, "checkpoint on the selection split.")
     arrow(411, 65, 443)
     text(461, 33, "2    Freeze the window rule before testing", 12, SHUFFLE, True)
     text(461, 60, r"Choose ten frames if $S_{\rm select} > 0.05\,C_{\rm select}$.")
