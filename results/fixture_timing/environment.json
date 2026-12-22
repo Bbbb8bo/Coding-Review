@@ -1,0 +1,1 @@
+{"amp":false,"benchmark":false,"capability":[8,9],"count":1,"cuda":"12.8","cudnn":91002,"cudnn_deterministic":true,"cudnn_tf32":false,"deterministic":true,"dtype":"torch.float32","gpu":"NVIDIA GeForce RTX 4090 D","numpy":"2.3.2","python":"3.12.3","tf32":false,"threads":1,"torch":"2.8.0+cu128","vram":25250627584,"workspace":":4096:8"}
