@@ -162,12 +162,13 @@ CPU selection probes in short, long, five shuffle, reverse, fill, copy order.
 ### Score once and summarize
 
 ```sh
-python -I -B tools/reproduce_public.py score --raw inputs --bundle runs/bundle --fits runs/fits --device cuda:0 --out runs/fresh-logs
-python -I -B tools/reproduce_public.py summarize --logs runs/fresh-logs --digest "$(sha256sum runs/fresh-logs/manifest.json | cut -d' ' -f1)" --out runs/fresh-tables
+python -I -B tools/reproduce_public.py score --raw inputs --bundle runs/bundle --fits runs/fits --device cuda:0 --out runs/fresh-logs > runs/fresh-digest.txt
+python -I -B tools/reproduce_public.py summarize --logs runs/fresh-logs --digest "$(cat runs/fresh-digest.txt)" --out runs/fresh-tables
 ```
 
-Save the digest printed by `score` and compare it with the manifest before
-moving the rerun. The last command can take this saved value directly.
+Keep the digest printed by `score` separately from the run. Use a fresh
+receipt filename for every invocation. The summary command checks it against
+the manifest, which binds the decision lock and the fitted-state comparison.
 Inspect `fit-comparison.json` for agreement of each chosen step and model
 state with the original 24. Even when a seed diverges, its new measurements
 remain a separate replication. Check `rules.json`, `lock.json` and the two

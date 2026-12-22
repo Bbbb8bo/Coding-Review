@@ -218,6 +218,8 @@ def score(root, bundle, fits, out, device):
             write_json(path, locked)
             hashes[ds] = file_hash(path)
         write_json(out / "lock.json", dict(files=hashes, rules=file_hash(out / "rules.json")))
+        index["lock_sha256"] = file_hash(out / "lock.json")
+        index["fit_sha256"] = file_hash(out / "fit-comparison.json")
         for ds in DATASETS:
             models = {f"{f}_{s}": {w: net.to(device) for w, net in pair.items()}
                       for (d, f, s), pair in pairs.items() if d == ds}
@@ -227,14 +229,26 @@ def score(root, bundle, fits, out, device):
     return file_hash(out / "manifest.json")
 
 
-def summarize_rerun(directory, out, digest):
-    """The archived paper command remains bound to its original inputs."""
-    import replay_heldout
+def validate_run(directory, digest):
+    path = directory / "manifest.json"
+    guard(file_hash(path) == digest, "unexpected input manifest")
+    index = json.loads(path.read_bytes())
+    guard(index.get("run") == "independent-rerun" and
+          file_hash(directory / "lock.json") == index.get("lock_sha256") and
+          file_hash(directory / "fit-comparison.json") == index.get("fit_sha256"),
+          "mixed run provenance")
     lock = json.loads((directory / "lock.json").read_bytes())
     rules = directory / "rules.json"
     guard(file_hash(rules) == lock["rules"] and
           all(file_hash(directory / f"{ds}-actions.json") == lock["files"][ds]
               for ds in DATASETS), "changed decisions")
+    return rules, lock
+
+
+def summarize_rerun(directory, out, digest):
+    """The archived paper command remains bound to its original inputs."""
+    import replay_heldout
+    rules, lock = validate_run(directory, digest)
     results = replay_heldout.summarize(logs.batches(directory, rules, digest))
     tables = replay_heldout.tabulate(*results)
     out.mkdir(parents=True)

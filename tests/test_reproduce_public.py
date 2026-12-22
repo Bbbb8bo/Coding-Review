@@ -98,6 +98,30 @@ class EndToEndTests(unittest.TestCase):
             self.assertIn("no-bundle", str(err.exception))
             self.assertFalse((p / "out").exists())
 
+    def test_whole_decision_set_from_another_run_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for run in ("a", "b"):
+                base = root / run
+                base.mkdir()
+                write_json(base / "rules.json", {"id": run})
+                files = {}
+                for ds in sc.DATASETS:
+                    path = base / f"{ds}-actions.json"
+                    write_json(path, {"id": run})
+                    files[ds] = file_hash(path)
+                write_json(base / "lock.json", dict(files=files, rules=file_hash(base / "rules.json")))
+                write_json(base / "fit-comparison.json", {})
+                write_json(base / "manifest.json", dict(
+                    run="independent-rerun", lock_sha256=file_hash(base / "lock.json"),
+                    fit_sha256=file_hash(base / "fit-comparison.json")))
+            digest = file_hash(root / "a/manifest.json")
+            sc.validate_run(root / "a", digest)
+            for name in ("rules.json", "lock.json", "MovingMNIST-actions.json", "KTH-actions.json"):
+                (root / "a" / name).write_bytes((root / "b" / name).read_bytes())
+            with self.assertRaisesRegex(ValueError, "mixed run"):
+                sc.validate_run(root / "a", digest)
+
     def test_selection_evidence_binds_the_rule(self):
         probe = np.full((3, 10, 10), 0.2)
         rule = Rule(self.ds, "convlstm", 2024, (0, 0), 0.02277688419644619, 0.0, 0.2)
