@@ -87,3 +87,24 @@ the longer model on unpenalized MSE. The results refer to a fixed update budget,
 independently selected checkpoints and a specific history intervention. For seed
 2026 on Moving MNIST, ConvLSTM had lower MSE but lower SSIM at the longer window.
 The 2024 KTH ConvLSTM had higher first-step MSE with ten frames.
+
+## Numerical sensitivity of the paired intervals
+
+```sh
+python -I -B tools/check_policy_robustness.py --json
+python -B -m unittest tests.test_policy_robustness
+```
+
+This check recomputes 60 paired contrasts from unit frequencies and reselects the
+better fixed policy for every bootstrap draw. For KTH it also enumerates the 256
+equally likely ordered draws of four subjects with replacement. This enumeration
+was added after development scoring to check Monte Carlo variation. The primary
+intervals retain the original 2,000 draws. The enumeration changes some endpoints
+and leaves all KTH practical-band labels unchanged. It adds no participants.
+
+For each draw, divide the gain or policy excess by that draw's short-window MSE.
+The JSON labels compare the resulting interval with symmetric bands of width
+0 through 20 percentage points on either side of zero. A lower bound strictly
+above the band is positive. An upper bound strictly below it is negative. An
+interval entirely within the closed band is inside. Other intervals are uncertain.
+These bands use short-window MSE. The choice thresholds use selection copy MSE.
