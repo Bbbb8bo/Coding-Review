@@ -1,5 +1,12 @@
 # Coding-Review
 
+## Reconstruct the four window choices
+
+Run `python -I -B tools/freeze_policy.py` to reconstruct the
+[selection rules](results/public_policy/README.md) from numeric logs.
+These choices use training and selection data only. The scoring functions
+and tests distinguish the choice threshold from a hypothetical inference cost.
+
 ## Compare temporal shuffling with retraining across three seeds
 
 Run `python -I -B tools/replay_multiseed.py` with NumPy to reproduce the

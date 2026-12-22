@@ -1,0 +1,390 @@
+{
+  "cap": 3000,
+  "clean": {
+    "2024": "70ddcae54bb8422c816596c2dffdce650c02f28c0f2d0e2b6534d3ace1c53b0c",
+    "2025": "1897ec13166a2108107aae916e1b7f650d1b7e67019ffb46a2685c8a69e55b10",
+    "2026": "72805388126a4f8fb6d34f7f88e74a1905b128b4d5b5a198dd927609249ef084"
+  },
+  "inputs": {
+    "context": "96d2826661b1bcfe99f0e75081bc6a504471c389c5f4052088f45cc66cc8a1fe",
+    "primary_2025": "e0839f4019fd7269c7b19886669e1ab7135559ba31bface1cfbc773112737ee4",
+    "primary_2026": "6466e8085df6a55191dfd8f21278599fbbcd0eff08f8c0b6acda90f75f517c9b"
+  },
+  "role": "best",
+  "rules": [
+    {
+      "dataset": "MovingMNIST",
+      "family": "convlstm",
+      "motion_threshold": 0.02277688419644619,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "seed": 2024,
+      "select_C": 0.04887566153389556,
+      "select_S": 0.007092048729537403,
+      "sensitivity": [
+        10,
+        10,
+        10
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        2850,
+        3000
+      ]
+    },
+    {
+      "dataset": "MovingMNIST",
+      "family": "simvp_lite_v1",
+      "motion_threshold": 0.02277688419644619,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "seed": 2024,
+      "select_C": 0.04887566153389556,
+      "select_S": 0.013601002128240367,
+      "sensitivity": [
+        10,
+        10,
+        10
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        1200,
+        2550
+      ]
+    },
+    {
+      "dataset": "KTH",
+      "family": "convlstm",
+      "motion_threshold": 0.0050497855845605955,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "seed": 2024,
+      "select_C": 0.002731485171452728,
+      "select_S": 0.00014091027073135937,
+      "sensitivity": [
+        10,
+        10,
+        2
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        3000,
+        2550
+      ]
+    },
+    {
+      "dataset": "KTH",
+      "family": "simvp_lite_v1",
+      "motion_threshold": 0.0050497855845605955,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "seed": 2024,
+      "select_C": 0.002731485171452728,
+      "select_S": 9.040240299730811e-05,
+      "sensitivity": [
+        10,
+        2,
+        2
+      ],
+      "shuffle_window": 2,
+      "steps": [
+        2850,
+        3000
+      ]
+    },
+    {
+      "dataset": "MovingMNIST",
+      "family": "convlstm",
+      "motion_threshold": 0.02277688419644619,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "seed": 2025,
+      "select_C": 0.04887566153389556,
+      "select_S": 0.008165943493551878,
+      "sensitivity": [
+        10,
+        10,
+        10
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        2700,
+        3000
+      ]
+    },
+    {
+      "dataset": "MovingMNIST",
+      "family": "simvp_lite_v1",
+      "motion_threshold": 0.02277688419644619,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "seed": 2025,
+      "select_C": 0.04887566153389556,
+      "select_S": 0.013291839384092539,
+      "sensitivity": [
+        10,
+        10,
+        10
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        1500,
+        2400
+      ]
+    },
+    {
+      "dataset": "KTH",
+      "family": "convlstm",
+      "motion_threshold": 0.0050497855845605955,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "seed": 2025,
+      "select_C": 0.002731485171452728,
+      "select_S": 0.00013685283501604006,
+      "sensitivity": [
+        10,
+        10,
+        2
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        2700,
+        3000
+      ]
+    },
+    {
+      "dataset": "KTH",
+      "family": "simvp_lite_v1",
+      "motion_threshold": 0.0050497855845605955,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "seed": 2025,
+      "select_C": 0.002731485171452728,
+      "select_S": 9.166256493977742e-05,
+      "sensitivity": [
+        10,
+        2,
+        2
+      ],
+      "shuffle_window": 2,
+      "steps": [
+        3000,
+        3000
+      ]
+    },
+    {
+      "dataset": "MovingMNIST",
+      "family": "convlstm",
+      "motion_threshold": 0.02277688419644619,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "seed": 2026,
+      "select_C": 0.04887566153389556,
+      "select_S": 0.008002789511762878,
+      "sensitivity": [
+        10,
+        10,
+        10
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        3000,
+        3000
+      ]
+    },
+    {
+      "dataset": "MovingMNIST",
+      "family": "simvp_lite_v1",
+      "motion_threshold": 0.02277688419644619,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "seed": 2026,
+      "select_C": 0.04887566153389556,
+      "select_S": 0.011664376444322621,
+      "sensitivity": [
+        10,
+        10,
+        10
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        1200,
+        1950
+      ]
+    },
+    {
+      "dataset": "KTH",
+      "family": "convlstm",
+      "motion_threshold": 0.0050497855845605955,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "seed": 2026,
+      "select_C": 0.002731485171452728,
+      "select_S": 0.00015075322669019613,
+      "sensitivity": [
+        10,
+        10,
+        2
+      ],
+      "shuffle_window": 10,
+      "steps": [
+        2850,
+        2850
+      ]
+    },
+    {
+      "dataset": "KTH",
+      "family": "simvp_lite_v1",
+      "motion_threshold": 0.0050497855845605955,
+      "penalty_windows": [
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "seed": 2026,
+      "select_C": 0.002731485171452728,
+      "select_S": 7.458488188572454e-05,
+      "sensitivity": [
+        10,
+        2,
+        2
+      ],
+      "shuffle_window": 2,
+      "steps": [
+        2700,
+        3000
+      ]
+    }
+  ],
+  "scope": "training and selection only",
+  "seed_2024": "2be94d3473a779ae430d55cd910eb8bb6feb01c83ac76a61ce274e76d18620c9"
+}
