@@ -1,0 +1,46 @@
+{
+  "actions": [
+    "boxing",
+    "handclapping",
+    "handwaving",
+    "jogging",
+    "running",
+    "walking"
+  ],
+  "anchor": [
+    "2be94d3473a779ae430d55cd910eb8bb6feb01c83ac76a61ce274e76d18620c9",
+    "db9bf165aa1efaa66d3602c0048b768b297a0702e865187b4e51c5bf02c0e41a"
+  ],
+  "clean": {
+    "2024": "70ddcae54bb8422c816596c2dffdce650c02f28c0f2d0e2b6534d3ace1c53b0c",
+    "2025": "1897ec13166a2108107aae916e1b7f650d1b7e67019ffb46a2685c8a69e55b10",
+    "2026": "72805388126a4f8fb6d34f7f88e74a1905b128b4d5b5a198dd927609249ef084"
+  },
+  "conditions": [
+    "short",
+    "long",
+    "shuffle1",
+    "shuffle2",
+    "shuffle3",
+    "shuffle4",
+    "shuffle5",
+    "reverse",
+    "fill"
+  ],
+  "files": {
+    "selection.csv.gz": {
+      "rows": 1722,
+      "sha256": "2afb4e495e0819bdb22f5faf0e886c732b5969cd3da688a3ba303deee7912430"
+    },
+    "training_motion.csv.gz": {
+      "rows": 3927,
+      "sha256": "797e49305cce2069f2f8ca9fe84848260cac4a15e733e55212f60d588f423a7f"
+    }
+  },
+  "permutation_base": 2024,
+  "scope": "select",
+  "thresholds": {
+    "KTH": 0.0050497855845605955,
+    "MovingMNIST": 0.02277688419644619
+  }
+}

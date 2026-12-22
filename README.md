@@ -1,5 +1,14 @@
 # Coding-Review
 
+## Compare temporal shuffling with retraining across three seeds
+
+Run `python -I -B tools/replay_multiseed.py` with NumPy to reproduce the
+12 primary comparisons on the selection split. Add `--json` for paired
+intervals, policy losses, training-seed variation and subject-level checks.
+The [numeric logs and analysis notes](results/public_probe_multiseed/README.md)
+describe the two predictions formed from the first seed and checked on the
+two additional seeds. The same selection units are shared across seeds.
+
 ## Compare training budgets and checkpoint choices
 
 Run `python -I -B tools/replay_budget_probe.py` with NumPy for the paired

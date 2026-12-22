@@ -5,3 +5,5 @@
 /results/public_select_2026/manifest.json text eol=lf
 /results/public_probe_2024/manifest.json text eol=lf
 /results/public_stability_2024/manifest.json text eol=lf
+/results/public_probe_multiseed/*.json text eol=lf
+/results/public_probe_multiseed/*.csv.gz binary
