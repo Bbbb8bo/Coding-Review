@@ -3508,3 +3508,17 @@ The 2,000 paired unit bootstrap draws use seed 731 and bounded chunks. Each
 draw chooses its own better global fixed reference. The main rule uses a
 strict 5% threshold and no penalty. The cost curve varies both the threshold
 and the penalty. Run `python -B -m unittest tests.test_paired_policy_replay`.
+
+## Per-frame metrics on the prediction device
+
+`temporal_review.device_metrics.frame_errors(pred, target)` accepts float32
+tensors of shape `[B, 10, 1, 64, 64]` in [0, 1] on the same CPU or CUDA device,
+with 1 to 8 sequences. It returns float64 `[B, 10, 3]` scores in MSE, MAE and
+SSIM order. The two independently callable parts are `mse_mae` and `ssim`.
+For SSIM, use valid 11 by 11 Gaussian windows (sigma 1.5), population
+moments, data range 1 and constants 0.01 squared and 0.03 squared. Each
+frame contributes the mean over 54 by 54 valid centers. This module performs
+no training, sample selection or aggregation across videos. Run
+`python -B -m unittest tests.test_device_metrics` for the CPU comparison to
+a NumPy two-dimensional filter. These CPU tests do not establish hardware
+equivalence or GPU performance.
