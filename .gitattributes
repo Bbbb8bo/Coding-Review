@@ -11,3 +11,4 @@
 /results/public_policy/*.csv text eol=lf
 /results/public_independent/*.json text eol=lf
 /results/public_independent/*.csv.gz binary
+/results/fixture_timing/*.json text eol=lf
