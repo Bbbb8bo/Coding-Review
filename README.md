@@ -3668,7 +3668,18 @@ python -B -m tools.ucf_calibrate --cpu-smoke
 
 The smoke test uses 16 training fixtures, 9 validation fixtures, and two
 updates per timing replicate. It deliberately does not output a deployable
-prefix. The CUDA calibration path targets the Linux PyTorch stack in
+prefix. For an action-balanced calibration at the actual split sizes,
+append `--layout counts.json`. This optional JSON object must contain exactly
+`train_counts` and `selection_counts`, each a list of 101 positive integers
+in the same sorted action order. The maxima are 14 and 3, respectively.
+Only generated clips are used. The supplied counts replace both default
+fixture sizes, including in CPU mode. Every validation pass averages over
+groups within each action, then equally over actions. The output records
+a digest of the canonical counts, batch count, and final batch size.
+Run `python -B -m unittest tests.test_ucf_calibrate tests.test_ucf_layout`
+to check the weighted path and the final partial batch.
+
+The CUDA calibration path targets the Linux PyTorch stack in
 `requirements-public.txt` on one RTX 4090 D. It accounts for five additional
 permutations when clean losses already exist. Recomputing clean predictions
 is timed separately. An empty prefix means that the measured allowance

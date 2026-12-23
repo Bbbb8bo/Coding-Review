@@ -15,6 +15,7 @@ import torch
 from temporal_review.flow_residual import FlowResidual, flow_from_history, optimizer, step, permutations
 from temporal_review.public_models import state_hash, need
 from temporal_review.screen_cost import feasible_prefix
+from temporal_review.ucf_layout import CalibrationLayout
 from temporal_review.baselines import predict_two_frame_horn_schunck
 
 
@@ -144,6 +145,8 @@ def risks(model, data, dev, order=None):
 
 
 def mean_by_class(a, nclass):
+    if isinstance(nclass, CalibrationLayout):
+        return nclass.selection_mean(a)
     need(a.ndim==1 and len(a)%nclass==0, "class size")
     return float(a.reshape(nclass,-1).mean(1).mean())
 
@@ -239,7 +242,15 @@ def timing(train, select, dev, classes, archive, *, small=False):
     return info
 
 
-def run(dev):
+def layout_evidence(layout):
+    raw = json.dumps(layout.payload(), sort_keys=True, separators=(",", ":")).encode()
+    size = layout.sizes[1]
+    return dict(counts_sha256=hashlib.sha256(raw).hexdigest(),
+                selection_batches=(size+7)//8, last_size=(size-1)%8+1,
+                aggregation="group_then_action", actions=len(layout.selection_counts))
+
+
+def run(dev, layout=None):
     need(dev in ("cpu","cuda"),"mode")
     torch.set_num_threads(1)
     torch.manual_seed(2024)
@@ -249,8 +260,13 @@ def run(dev):
     torch.backends.cuda.matmul.allow_tf32=False
     torch.backends.cudnn.deterministic=True
     check=dev=="cpu"
-    classes=3 if check else 101
-    ntrain,nselect=(16,9) if check else (1414,303)
+    if layout is None:
+        classes=3 if check else 101
+        ntrain,nselect=(16,9) if check else (1414,303)
+    else:
+        need(isinstance(layout, CalibrationLayout), "count layout")
+        classes=layout
+        ntrain,nselect=layout.sizes
     env=dict(python=platform.python_version(),torch=str(torch.__version__),numpy=np.__version__,
              runtime=torch.version.cuda,mode=dev)
     if not check:
@@ -276,13 +292,25 @@ def run(dev):
     return dict(kind="artificial_cpu_smoke" if check else "artificial_cuda_calibration",
         real_samples=0,checkpoint_files=0,fixture_counts=[ntrain,nselect],env=env,
         prep_seconds=prep_s,checks=checks,timing=info,
+        **({} if layout is None else {"layout": layout_evidence(layout)}),
         peak_allocated_bytes=0 if check else torch.cuda.max_memory_allocated())
 
 
-if __name__=="__main__":
+def main(layout_payload=None):
     need(len(sys.argv)==2 and sys.argv[1] in ("--cpu-smoke","--cuda-calibrate"),"explicit mode")
     gpu=sys.argv[1]=="--cuda-calibrate"
     if gpu:
         need(os.environ.get("CUBLAS_WORKSPACE_CONFIG")==":4096:8","determinism")
-    result=run("cuda" if gpu else "cpu")
+    layout = None if layout_payload is None else CalibrationLayout.load(layout_payload)
+    result=run("cuda" if gpu else "cpu",layout)
     print("PAYLOAD "+json.dumps(result,allow_nan=False,sort_keys=True),flush=True)
+
+
+if __name__=="__main__":
+    if len(sys.argv)==4 and sys.argv[2]=="--layout":
+        payload=json.loads(Path(sys.argv[3]).read_bytes())
+        del sys.argv[2:]
+        need(type(payload) is dict, "layout")
+        main(payload)
+    else:
+        main()
