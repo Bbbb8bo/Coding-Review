@@ -55,3 +55,22 @@ E2 and E10 are the short and long clean MSE. Ep is the average of the five shuff
 Every comparison reuses 2,000 paired unit draws from NumPy default_rng(731) for that dataset. The 2.5th and 97.5th percentiles are conditional on the trained models and checkpoint choices. Ratios to E2 use the resampled denominator. The absolute decision threshold uses the original C. The reported mean and sample standard deviation summarize the three training seeds equally. They do not increase the number of observed people or components.
 
 The shuffle policy chooses long if S strictly exceeds 0.05 times C. G is used only for retrospective comparison. Other thresholds of 2% and 10% are sensitivity checks. Each policy is scored with the clean predictor it chooses. Excess loss is policy MSE minus the smaller of the two aggregate fixed-policy MSEs. Motion can outperform both constants. Intervals hold the selected rule fixed and recompute the fixed comparator in each paired draw. The optional cost curve charges the same hypothetical long-window penalty to all policies and varies the threshold with that cost. It does not measure hardware savings. All policy scores here reuse selection data.
+
+## Post hoc KTH checkpoint and decision sensitivity
+
+Run `python -I -B tools/replay_kth_split.py` for 24 rows. Run
+`python -B -m unittest tests.test_kth_split tests.test_selection_cost` for the checks.
+This uses only the existing selection logs. For each family, training seed and
+held-out selection person it reselects both checkpoints on the other three
+people, weighting people equally. Ties go to the earlier checkpoint. Use each
+signal's own copy denominator. Strictly above 5% selects ten frames.
+
+The `three` columns recompute the decisions on the same three people.
+The `fourth` columns instead use the omitted person alone with those
+same reselected checkpoints. Clean gains come from the GPU candidate
+logs. Shuffle damage uses the corresponding CPU probe and CPU clean
+repeat. The script rejects a changed long checkpoint, missing source
+matches or a change of the shuffle choice when substituting the
+corresponding GPU clean risk. The folds reuse four people. They cannot
+estimate test errors for reselected weights or variation over new training
+cohorts.
