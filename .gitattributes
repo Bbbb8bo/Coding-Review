@@ -1,4 +1,5 @@
 /configs/pilot.toml text eol=lf
+/temporal_review/moving_mnist.py text eol=lf
 /configs/public-v2/*.json text eol=lf
 /configs/kth_subjects.json text eol=lf
 /results/public_select_2024/manifest.json text eol=lf

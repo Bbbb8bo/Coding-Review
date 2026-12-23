@@ -206,3 +206,73 @@ inputs are reported separately.
 `kth_clean_reselection.csv` omits one selection person at a time, reselects
 **both** checkpoints on the other three and recomputes the clean decision.
 It contains no new shuffle evaluations or held-out predictions.
+
+## Additional Moving MNIST source and speed checks
+
+The following checks are separate from the original held-out results. They
+use the numerical replay environment above. Run from the checkout root.
+
+```bash
+python -B -m unittest tests.test_speed_geometry tests.test_speed_pairs tests.test_speed_fixture tests.test_speed_summary
+python -I -B tools/check_speed_pairs.py --report artificial.json
+```
+
+The default command renders two procedural shapes and runs the copy and optical
+flow controls. For the statistics it uses **hand-set errors** for 1,503 fake
+clips, including shared clips, two model labels and three seed labels. It checks
+the 20,000 reweightings of each roster against a second calculation by counts.
+These numbers test the code. They cannot measure trained model performance.
+
+### Recreate the identity tables
+
+The identity-only command needs the original 640-row local generator manifest
+and a four-column CSV. If these already exist, skip the next two commands.
+For a fresh reconstruction supply **only** the two MNIST training files under
+`inputs/mnist/` as described above. The following optional reconstruction
+reads those training images, renders the original local sample and writes to
+new paths. It never needs the author's test file or any model weights.
+
+```bash
+python -B -m temporal_review.moving_mnist generate --config configs/pilot.toml --raw-root inputs --output history --train-samples 512 --dev-samples 128
+python -B - <<'PY'
+import csv
+from hashlib import sha256
+from temporal_review.moving_mnist import source_split_for_digest, validate_raw_mnist
+
+images, labels, _ = validate_raw_mnist("inputs")
+with open("sources.csv", "x", encoding="ascii", newline="") as f:
+    writer = csv.writer(f, lineterminator="\n")
+    writer.writerow(("index", "digest", "label", "split"))
+    for i in range(images.count):
+        h = sha256(images.image(i)).hexdigest()
+        writer.writerow((i, h, labels.label(i), source_split_for_digest(h)))
+PY
+```
+
+Run the metadata-only pass with a new output directory.
+
+```bash
+python -I -B tools/check_speed_pairs.py --identities sources.csv history/data/derived/split.jsonl identities
+```
+
+The code checks the identities of 512 training and 128 development examples.
+It draws from the full original development pool, then rejects reuses of a
+source image or a single rounded digit path. The original-speed roster A
+contains the first 512 admissible groups. Roster P includes the 33 eligible
+groups shared with A and another 479 eligible pairs. Both digits in a pair
+keep their first position and double their quarter-pixel velocities. A path
+that leaves the canvas invalidates the pair. The expected SHA-256 for
+`assignments.jsonl` is
+`ccc82794d5908a8d1ac1fff3ad0deb926535d25cfefc22e673f926633aee9f4c`.
+These checks cover identities and motion only. Pixel collisions still require
+a separate check before scoring. No new real forecasts are produced.
+
+The speed contrast compares the two arms **within P**. Eligibility favors
+slower motion. A and P share some examples, so do not pool them as independent
+replications. For frames numbered from zero, double-speed frame j equals
+original frame 2j for j from 0 to 9. Forecasters must be stateless across
+arms and receive separate history buffers. Gains use two-frame MSE minus
+ten-frame MSE. The speed contrast subtracts original gain from doubled gain
+before any normalization. Stability intervals describe the fixed rosters.
+A trusted input order, run manifest and per-row score digests must come from
+the original producer and remain separate from any merged table being checked.

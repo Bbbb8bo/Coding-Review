@@ -3640,3 +3640,10 @@ The test cases use only in-memory arrays.
 ```bash
 python -B -m unittest tests.test_history_only
 ```
+
+### Paired speed checks
+
+[Reproduce the procedural tests and identity lists](REPRODUCIBILITY.md#additional-moving-mnist-source-and-speed-checks).
+The additional Moving MNIST checks isolate a change in motion within eligible
+pairs. The current commands validate sampling and arithmetic with no new
+trained-model results.
