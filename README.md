@@ -3737,3 +3737,24 @@ any action limits the results to descriptive estimates. Exact hashes
 cannot establish actor independence. The combined audit is for checking
 eligibility only. Training and model selection must each receive a separate
 role-specific input list.
+
+### Calibration counts after source checks
+
+Only use `calibration_layout(report, actions)` from
+`temporal_review.ucf_layout` after independently reconciling the
+eligibility summary with the expected members. It rejects a missing action,
+a single remaining evaluation group in any action, or unresolved overlap.
+Its `payload()` contains just training and selection counts in sorted
+action order. It excludes all evaluation counts, file identifiers and images.
+
+`selection_mean` takes a flat vector of per-group losses, sorted by action,
+then group. Compute the mean within each action before averaging the 101
+means. When only one of three groups survives in an action, its remaining
+group represents that whole action. The tests compare the arithmetic
+against exact fractions and the paired selection analysis on synthetic
+arrays. The original 1,414/303 timing example above assumes complete
+coverage. Its measured budget does not carry over to a different layout.
+
+```bash
+python -B -m unittest tests.test_ucf_layout tests.test_group_comparison
+```
