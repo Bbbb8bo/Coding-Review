@@ -74,3 +74,20 @@ matches or a change of the shuffle choice when substituting the
 corresponding GPU clean risk. The folds reuse four people. They cannot
 estimate test errors for reselected weights or variation over new training
 cohorts.
+
+## Post hoc matched prefix comparison
+
+Run `python -I -B tools/replay_matched_prefix.py` from the repository root
+in the replay environment. The script writes 60 rows to standard output.
+For short and long separately it uses the clean selection minimum up to
+each of 150, 300, 750, 1500 and 3000 updates. Choose ten frames if the
+difference exceeds 5% of the selection copy risk. Ties select two.
+All decisions are computed before loading held-out numerical losses.
+
+The prefix comparison requires the archived long training curve. The
+held-out columns use the two original full-budget choices of checkpoint.
+They measure a retrospective screen for which fit to deliver. They give
+no held-out estimate for delivering an early checkpoint. Each full pair
+appears at five budgets. The results are descriptive and use no scoring
+surcharge. Use `python -B -m unittest tests.test_matched_prefix` for
+the tie, cutoff and score checks.
