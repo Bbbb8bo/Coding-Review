@@ -3680,6 +3680,32 @@ a compatible libarchive library and FFmpeg. It checks native cadence
 and full-frame continuity before extracting a central 20-frame window.
 The horizon is ten frames, so the elapsed time depends on the source rate.
 
+### Rebuild the UCF101 group roster
+
+Download the [UCF101 action recognition split lists](https://www.crcv.ucf.edu/wp-content/uploads/2019/03/UCF101TrainTestSplits-RecognitionTask.zip).
+The following commands need only Python's standard library and the text
+archive. They do not open any videos.
+
+```bash
+python -B -m unittest tests.test_ucf_roster
+python -B -m tools.ucf_roster UCF101TrainTestSplits-RecognitionTask.zip --output candidate-groups.csv
+```
+
+The optional output must be a new file. Omitting `--output` checks the
+roster in memory. The program verifies the split ZIP and the study CSV
+against their recorded SHA-256 digests. The expected CSV digest is
+`522efc848bba7139922482706ee340b46a0398f7f28389deee6f7facdeb61d34`.
+
+Split 01 keeps seven groups per action for evaluation. Within each
+action the 18 remaining groups are ordered by the SHA-256 of
+`ucf-meta-v1/group/<action>/gNN`. The first group is for engineering,
+the next three for selection and the remaining 14 for training. For
+each group the representative minimizes the digest of
+`ucf-meta-v1/clip/<action>/<filename>` using the original spelling.
+This produces 2,525 representatives before source eligibility checks.
+Action labels define the sampling and averaging strata. The predictor
+only receives video inputs. A failed representative is never replaced.
+
 ### Offline eligibility checks for grouped UCF101 clips
 
 Run the unit tests without the source archive or a GPU.
