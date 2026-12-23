@@ -276,3 +276,38 @@ ten-frame MSE. The speed contrast subtracts original gain from doubled gain
 before any normalization. Stability intervals describe the fixed rosters.
 A trusted input order, run manifest and per-row score digests must come from
 the original producer and remain separate from any merged table being checked.
+
+## Reproduce the two-frame mixer controls
+
+Use the training environment for this CPU-only check.
+
+```sh
+python -B -m unittest tests.test_short_window
+```
+
+The padded short model processes two frames. The last 34 of 170 mixer
+channels carry their features and validity bits. On a trained CPU FP32
+predictor, `project_short(padded)` copies the active columns, bias and all
+remaining layers into an independent inference model. This is a parameter
+projection, with no additional optimization.
+
+For a fresh two-slot fit, start from the original two-frame specification
+and its pinned **initial** state digest. Match the padded model's random
+draws and rescale only the active mixer and its bias by the square root
+of five. The native architecture name alone does not apply that rescaling.
+
+```python
+from temporal_review.public_models import state_hash
+from temporal_review.public_training import train_case
+from temporal_review.short_window import native_scale
+
+def train_native(spec, initial_digest, train, select, order, folder, device):
+    model = native_scale(spec, initial_digest)
+    return train_case(model.spec, train, select, order, state_hash(model),
+                      folder, device, initial_state=model.state_dict())
+```
+
+Use a new output directory for every fit. Keep the padded run's index order,
+update cap and selection schedule. A comparison of these two training paths
+changes architecture and initialization together. The fixture checks the
+mapping and initialization only. It does not replay study outcomes or timing.
