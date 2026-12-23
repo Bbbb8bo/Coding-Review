@@ -3679,3 +3679,35 @@ Applying its memory reader to a real single-member RAR4 slice requires
 a compatible libarchive library and FFmpeg. It checks native cadence
 and full-frame continuity before extracting a central 20-frame window.
 The horizon is ten frames, so the elapsed time depends on the source rate.
+
+### Offline eligibility checks for grouped UCF101 clips
+
+Run the unit tests without the source archive or a GPU.
+
+```bash
+python -B -m unittest tests.test_ucf_eligibility tests.test_ucf_engineering tests.test_screen_cost
+```
+
+The `temporal_review.ucf_eligibility` module takes preselected groups and
+a verified archive inventory. Call `join_roster(rows, inventory, limit)`
+with CSV records and the archive length in bytes. It requires 14 train,
+3 selection, 1 engineering and 7 evaluation groups per action. Preserve
+the original directory and file spelling, including the single case
+difference in HandstandPushups.
+
+For a verified AVI member in memory, `inspect(avi, ffmpeg, deadline)`
+checks the packet index and native timeline first. `deadline` is an
+absolute time from Python's monotonic clock. A gap must be accounted
+for within the declared frame span to qualify as a source exclusion.
+Unexplained failures stop processing. Each eligible clip has two
+independent crop checks and hashes for the AVI, central window, history,
+last two frames and future. No model runs in these checks.
+
+Pass one record per group to `audit(picks, records)` with the member name,
+CRC and role attached. Preserve excluded groups in the original counts.
+Read the returned status before using a roster. Exact matches across groups
+and missing actions require review. A single eligible evaluation group in
+any action limits the results to descriptive estimates. Exact hashes
+cannot establish actor independence. The combined audit is for checking
+eligibility only. Training and model selection must each receive a separate
+role-specific input list.
