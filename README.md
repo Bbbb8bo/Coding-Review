@@ -3647,3 +3647,35 @@ python -B -m unittest tests.test_history_only
 The additional Moving MNIST checks isolate a change in motion within eligible
 pairs. The current commands validate sampling and arithmetic with no new
 trained-model results.
+
+### Residual predictor and screening cost checks
+
+The offline smoke test generates moving shapes in memory. It exercises the
+two-slot and ten-slot models with a common two-frame Horn–Schunck forecast,
+zero initial residual, and a separate optimizer for each fit. After a save
+and reload it checks the next minibatch, optimizer state, and model weights.
+The measured times are specific to the device and the fixture sizes. They
+do not estimate accuracy on real videos. The package contains no videos
+or trained weights.
+
+From the repository root with NumPy and PyTorch installed (tested on CPU
+with NumPy 2.3.5 and PyTorch 2.6.0), run
+
+```bash
+python -B -m unittest tests.test_screen_cost tests.test_ucf_engineering tests.test_flow_residual
+python -B -m tools.ucf_calibrate --cpu-smoke
+```
+
+The smoke test uses 16 training fixtures, 9 validation fixtures, and two
+updates per timing replicate. It deliberately does not output a deployable
+prefix. The CUDA calibration path targets the Linux PyTorch stack in
+`requirements-public.txt` on one RTX 4090 D. It accounts for five additional
+permutations when clean losses already exist. Recomputing clean predictions
+is timed separately. An empty prefix means that the measured allowance
+could not accommodate 150 updates and both validation passes.
+
+The offline unit tests for `ucf_engineering` use simulated member headers.
+Applying its memory reader to a real single-member RAR4 slice requires
+a compatible libarchive library and FFmpeg. It checks native cadence
+and full-frame continuity before extracting a central 20-frame window.
+The horizon is ten frames, so the elapsed time depends on the source rate.
