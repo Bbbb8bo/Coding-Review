@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -109,6 +110,9 @@ def load_manifest(path: str | os.PathLike[str]) -> dict[str, Any]:
         _need(role in ROLES and row["dataset"] == "UCF101" and
               row["unit"] == row["action"] and row["action"] in actions,
               "row scope")
+        _need(row["fps"] in ("25/1", "30000/1001") and
+              type(row["lo"]) is int and 0 <= row["lo"] <= 2000,
+              "row timeline")
         _need(type(row["group"]) is int and 1 <= row["group"] <= 25 and
               type(row["position"]) is int and row["position"] == positions[role],
               "row position")
@@ -122,6 +126,8 @@ def load_manifest(path: str | os.PathLike[str]) -> dict[str, Any]:
                   ("offset", "header_size", "packed", "unpacked", "method")),
               "member integers")
         _digest(row["avi_sha256"], "avi digest")
+        _need(re.fullmatch(r"[0-9a-f]{8}", member["crc"]) is not None,
+              "member crc")
         for key in ("clip_sha256_uint8", "history_sha256_uint8",
                     "tail_sha256_uint8", "future_sha256_uint8"):
             _digest(row[key], key)
@@ -170,7 +176,9 @@ def cache_role(manifest: dict[str, Any], archive: str | os.PathLike[str], role: 
                ffmpeg: str | os.PathLike[str], *, limit_seconds: float = 3600) -> Path:
     """Decode one role into a new cache, never touching selection or evaluation data."""
     _need(role in ROLES, "role")
-    source = Path(archive).resolve(strict=True)
+    source_input = Path(archive)
+    _need(source_input.is_file() and not source_input.is_symlink(), "archive path")
+    source = source_input.resolve(strict=True)
     _need(source.is_file() and not source.is_symlink() and
           source.stat().st_size == manifest["archive_bytes"],
           "archive identity")
@@ -235,23 +243,32 @@ def cache_role(manifest: dict[str, Any], archive: str | os.PathLike[str], role: 
 
 def load_cache(path: str | os.PathLike[str], manifest: dict[str, Any], role: str):
     """Load a completed cache and verify every row/pixel binding."""
-    root = Path(path).resolve(strict=True)
-    _need(role in ROLES and not root.is_symlink(), "cache path")
-    metadata = json.loads((root / "metadata.json").read_bytes())
+    root_input = Path(path)
+    _need(root_input.is_dir() and not root_input.is_symlink(), "cache path")
+    root = root_input.resolve(strict=True)
+    def cache_file(name: str) -> Path:
+        candidate = root / name
+        _need(candidate.is_file() and not candidate.is_symlink() and
+              candidate.resolve().parent == root, f"cache file {name}")
+        return candidate
+    _need(role in ROLES, "cache role")
+    metadata = json.loads(cache_file("metadata.json").read_bytes())
     _need(set(metadata) == {"schema", "role", "rows", "shape", "dtype", "manifest",
                             "frames_sha256", "rows_sha256", "elapsed_s"} and
           metadata["schema"] == "ucf101_train_select_cache_v1" and
           metadata["role"] == role and metadata["manifest"] ==
           _sha_bytes(canonical(manifest)), "cache metadata")
-    rows = [json.loads(line) for line in (root / "rows.jsonl").read_bytes().splitlines()]
-    array = np.load(root / "frames.npy", mmap_mode="r", allow_pickle=False)
+    rows_path = cache_file("rows.jsonl")
+    frames_path = cache_file("frames.npy")
+    rows = [json.loads(line) for line in rows_path.read_bytes().splitlines()]
+    array = np.load(frames_path, mmap_mode="r", allow_pickle=False)
     expected = TRAIN_COUNT if role == "train" else SELECTION_COUNT
     _need(metadata["rows"] == expected and metadata["shape"] == [expected, 20, 1, 64, 64]
           and metadata["dtype"] == "float32" and
           array.shape == (expected, 20, 1, 64, 64) and array.dtype == np.dtype("float32"),
           "cache layout")
-    _need(len(rows) == expected and metadata["frames_sha256"] == sha_file(root / "frames.npy")
-          and metadata["rows_sha256"] == sha_file(root / "rows.jsonl"),
+    _need(len(rows) == expected and metadata["frames_sha256"] == sha_file(frames_path)
+          and metadata["rows_sha256"] == sha_file(rows_path),
           "cache files")
     for position, row in enumerate(rows):
         _need(set(row) == set(manifest["rows"][0]) | {"source_sha256",
