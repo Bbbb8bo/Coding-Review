@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BASE="$(cd "$ROOT/.." && pwd)"
+BASE="$(cd "$ROOT/../.." && pwd)"
 RUNS="$BASE/runs/g4l-evaluation-v1"
 INPUT="$BASE/input"
 DEADLINE=$((SECONDS + 5400))
