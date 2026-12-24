@@ -2,7 +2,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BASE="$(cd "$ROOT/../.." && pwd)"
+PACKAGE_ROOT="$(cd "$ROOT/.." && pwd)"
+BASE="$(cd "$PACKAGE_ROOT/.." && pwd)"
+ENTRY="$PACKAGE_ROOT/G4L-4090D-10.py"
 RUNS="$BASE/runs/g4l-evaluation-v1"
 INPUT="$BASE/input"
 DEADLINE=$((SECONDS + 5400))
@@ -34,12 +36,12 @@ python --version > "$RUNS/python-version.txt" 2>&1
 python -m pip list --format=freeze > "$RUNS/packages.txt"
 
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-run_logged smoke python -I -B -u "$BASE/G4L-4090D-10.py" smoke
-run_logged prepare python -I -B -u "$BASE/G4L-4090D-10.py" prepare \
+run_logged smoke python -I -B -u "$ENTRY" smoke
+run_logged prepare python -I -B -u "$ENTRY" prepare \
   --evidence-zip "$INPUT/g4l-formal-2024-02-evidence.zip" \
   --evidence-zip "$INPUT/g4l-formal-multiseed-01-evidence.zip" \
   --output "$RUNS/checkpoints"
-run_logged cache python -I -B -u "$BASE/G4L-4090D-10.py" cache \
+run_logged cache python -I -B -u "$ENTRY" cache \
   --archive "$INPUT/UCF101.rar" --output "$RUNS/cache" \
   --limit-seconds "$(( $(remaining_seconds) - 600 ))"
 run_logged scores bash "$ROOT/tools/run_eval_scores.sh" "$RUNS" cuda
