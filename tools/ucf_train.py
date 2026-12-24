@@ -27,8 +27,9 @@ if str(ROOT) not in sys.path:
 
 from temporal_review import ucf_engineering as engineering
 from temporal_review.flow_residual import FlowResidual, optimizer, step
-from temporal_review.ucf_public import (cache_role, load_cache, load_manifest,
-                                        order_for_updates, sha_file)
+from temporal_review.ucf_public import (EXPECTED_MANIFEST_SHA256, cache_role,
+                                        load_cache, load_manifest, order_for_updates,
+                                        sha_file)
 from temporal_review.ucf_training import flow_cache, train_case
 
 
@@ -87,7 +88,10 @@ def smoke():
 
 def cache(args):
     cfg = read_config(args.config)
-    manifest = load_manifest(args.manifest)
+    manifest_input = Path(args.manifest)
+    need(manifest_input.is_file() and not manifest_input.is_symlink(), "manifest path")
+    manifest_path = manifest_input.resolve(strict=True)
+    manifest = load_manifest(manifest_path, expected_sha256=EXPECTED_MANIFEST_SHA256)
     need(manifest["protocol_sha256"] == cfg["protocol_sha256"], "protocol binding")
     need(args.role in ("train", "selection"), "role")
     library = engineering.resolve_archive_library(args.library)
@@ -95,14 +99,16 @@ def cache(args):
     out = cache_role(manifest, args.archive, args.role, args.output, library, ffmpeg,
                      limit_seconds=args.limit_seconds)
     print(json.dumps({"status": "ok", "role": args.role, "cache": str(out),
-                      "manifest_sha256": sha_file(Path(args.manifest).resolve()),
+                      "manifest_sha256": sha_file(manifest_path),
                       "config_sha256": CONFIG_SHA256}, sort_keys=True))
 
 
 def train(args):
     cfg = read_config(args.config)
-    manifest_path = Path(args.manifest).resolve(strict=True)
-    manifest = load_manifest(manifest_path)
+    manifest_input = Path(args.manifest)
+    need(manifest_input.is_file() and not manifest_input.is_symlink(), "manifest path")
+    manifest_path = manifest_input.resolve(strict=True)
+    manifest = load_manifest(manifest_path, expected_sha256=EXPECTED_MANIFEST_SHA256)
     need(manifest["protocol_sha256"] == cfg["protocol_sha256"], "protocol binding")
     need(args.seed in cfg["seeds"] and args.window in cfg["windows"], "frozen case")
     train_rows, train_frames = load_cache(args.train_cache, manifest, "train")

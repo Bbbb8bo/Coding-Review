@@ -25,6 +25,7 @@ TRAIN_COUNT = 1390
 SELECTION_COUNT = 298
 ACTION_COUNT = 101
 ROLES = ("train", "selection")
+EXPECTED_MANIFEST_SHA256 = "ca281b51ceea2f8b76625c3271fbfd4539e95ef76da62e523305c7f0bc01e4de"
 
 
 def _need(condition: bool, field: str) -> None:
@@ -52,10 +53,13 @@ def _digest(value: Any, field: str) -> str:
     return value
 
 
-def load_manifest(path: str | os.PathLike[str]) -> dict[str, Any]:
+def load_manifest(path: str | os.PathLike[str], *, expected_sha256: str | None = None) -> dict[str, Any]:
     """Load and strictly validate a train/select-only metadata manifest."""
     source = Path(path)
     _need(source.is_file() and not source.is_symlink(), "manifest path")
+    if expected_sha256 is not None:
+        _need(expected_sha256 == EXPECTED_MANIFEST_SHA256 and
+              sha_file(source) == expected_sha256, "manifest digest")
     payload = json.loads(source.read_bytes())
     _need(isinstance(payload, dict), "manifest object")
     required = {
@@ -270,19 +274,44 @@ def load_cache(path: str | os.PathLike[str], manifest: dict[str, Any], role: str
     _need(len(rows) == expected and metadata["frames_sha256"] == sha_file(frames_path)
           and metadata["rows_sha256"] == sha_file(rows_path),
           "cache files")
-    for position, row in enumerate(rows):
-        _need(set(row) == set(manifest["rows"][0]) | {"source_sha256",
-                                                       "protected_tail_sha256",
-                                                       "target_sha256"} and
-              row["position"] == position and row["role"] == role and
-              row["dataset"] == "UCF101" and
-              all(isinstance(row[key], str) and len(row[key]) == 64 for key in
-                  ("source_sha256", "protected_tail_sha256", "target_sha256")) and
-              pixel_hash(np.asarray(array[position])) == row["source_sha256"] and
-              pixel_hash(np.asarray(array[position, 8:10])) == row["protected_tail_sha256"] and
-              pixel_hash(np.asarray(array[position, 10:])) == row["target_sha256"],
-              "cache pixel binding")
+    manifest_rows = [row for row in manifest["rows"] if row["role"] == role]
+    _need(len(manifest_rows) == expected, "manifest role rows")
+    base_fields = set(manifest_rows[0])
+    try:
+        for position, row in enumerate(rows):
+            expected_row = manifest_rows[position]
+            _need(set(row) == base_fields | {"source_sha256", "protected_tail_sha256",
+                                             "target_sha256"} and
+                  all(row[key] == expected_row[key] for key in base_fields) and
+                  row["position"] == position and row["role"] == role and
+                  row["dataset"] == "UCF101" and
+                  all(isinstance(row[key], str) and len(row[key]) == 64 for key in
+                      ("source_sha256", "protected_tail_sha256", "target_sha256")) and
+                  pixel_hash(np.asarray(array[position])) == row["source_sha256"] and
+                  pixel_hash(np.asarray(array[position, 8:10])) == row["protected_tail_sha256"] and
+                  pixel_hash(np.asarray(array[position, 10:])) == row["target_sha256"] and
+                  _uint8_hash(np.asarray(array[position])) == expected_row["clip_sha256_uint8"] and
+                  _uint8_hash(np.asarray(array[position, :10])) == expected_row["history_sha256_uint8"] and
+                  _uint8_hash(np.asarray(array[position, 8:10])) == expected_row["tail_sha256_uint8"] and
+                  _uint8_hash(np.asarray(array[position, 10:])) == expected_row["future_sha256_uint8"],
+                  "cache pixel binding")
+    except BaseException:
+        mapping = getattr(array, "_mmap", None)
+        if mapping is not None:
+            mapping.close()
+        raise
     return rows, array
+
+
+def _uint8_hash(values: np.ndarray) -> str:
+    """Recompute a manifest's original uint8 digest from a float32 cache."""
+    _need(isinstance(values, np.ndarray) and values.dtype == np.float32 and
+          np.isfinite(values).all() and 0 <= values.min() <= values.max() <= 1,
+          "cache values")
+    quantized = np.rint(values * np.float32(255)).astype(np.uint8)
+    _need(np.array_equal(values, quantized.astype(np.float32) / np.float32(255)),
+          "cache quantization")
+    return hashlib.sha256(np.ascontiguousarray(quantized).tobytes()).hexdigest()
 
 
 def order_for_updates(count: int, seed: int, updates: int, batch_size: int = 8) -> np.ndarray:
@@ -296,6 +325,6 @@ def order_for_updates(count: int, seed: int, updates: int, batch_size: int = 8) 
     return result.astype(np.int64, copy=False)
 
 
-__all__ = ["ACTION_COUNT", "ROLES", "SELECTION_COUNT", "TRAIN_COUNT",
+__all__ = ["ACTION_COUNT", "EXPECTED_MANIFEST_SHA256", "ROLES", "SELECTION_COUNT", "TRAIN_COUNT",
            "cache_role", "load_cache", "load_manifest", "order_for_updates",
            "sha_file"]

@@ -9,7 +9,8 @@ import numpy as np
 
 from temporal_review.public_models import ModelSpec
 from temporal_review.public_loader import pixel_hash
-from temporal_review.ucf_public import load_cache, load_manifest, order_for_updates, sha_file
+from temporal_review.ucf_public import (EXPECTED_MANIFEST_SHA256, load_cache,
+                                        load_manifest, order_for_updates, sha_file)
 import temporal_review.ucf_public as public
 
 
@@ -67,6 +68,15 @@ class UCFPublicContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_manifest(path)
 
+    def test_pinned_manifest_digest_rejects_same_protocol_mutation(self):
+        payload = copy.deepcopy(self.manifest)
+        payload["rows"][0]["action"] = "YoYo"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.json"
+            path.write_text(json.dumps(payload), encoding="utf8")
+            with self.assertRaises(ValueError):
+                load_manifest(path, expected_sha256=EXPECTED_MANIFEST_SHA256)
+
     def test_completed_cache_roundtrip_and_row_tamper_rejection(self):
         rng = np.random.default_rng(119)
         frames = rng.random((2, 20, 1, 64, 64), dtype=np.float32)
@@ -74,6 +84,10 @@ class UCFPublicContractTests(unittest.TestCase):
         rows = copy.deepcopy(self.manifest["rows"][:2])
         for position, row in enumerate(rows):
             row["position"] = position
+            row["clip_sha256_uint8"] = public._uint8_hash(frames[position])
+            row["history_sha256_uint8"] = public._uint8_hash(frames[position, :10])
+            row["tail_sha256_uint8"] = public._uint8_hash(frames[position, 8:10])
+            row["future_sha256_uint8"] = public._uint8_hash(frames[position, 10:])
             row["source_sha256"] = pixel_hash(frames[position])
             row["protected_tail_sha256"] = pixel_hash(frames[position, 8:10])
             row["target_sha256"] = pixel_hash(frames[position, 10:])
@@ -100,10 +114,25 @@ class UCFPublicContractTests(unittest.TestCase):
                 self.assertEqual(len(loaded_rows), 2)
                 np.testing.assert_array_equal(loaded_frames, frames)
                 del loaded_frames
+                rows[0]["action"] = "YoYo"
+                rows_text = "\n".join(json.dumps(row, sort_keys=True, separators=(",", ":")) for row in rows) + "\n"
+                (root / "rows.jsonl").write_text(rows_text, encoding="utf8")
+                metadata["rows_sha256"] = sha_file(root / "rows.jsonl")
+                (root / "metadata.json").write_bytes(public.canonical(metadata) + b"\n")
+                with self.assertRaises(ValueError):
+                    load_cache(root, small_manifest, "train")
+                rows = copy.deepcopy(self.manifest["rows"][:2])
+                for position, row in enumerate(rows):
+                    row["position"] = position
+                    row["source_sha256"] = pixel_hash(frames[position])
+                    row["protected_tail_sha256"] = pixel_hash(frames[position, 8:10])
+                    row["target_sha256"] = pixel_hash(frames[position, 10:])
                 rows[0]["source_sha256"] = "0" * 64
-                (root / "rows.jsonl").write_text(
-                    "\n".join(json.dumps(row, sort_keys=True, separators=(",", ":")) for row in rows) + "\n",
+                (root / "rows.jsonl").write_text("\n".join(
+                    json.dumps(row, sort_keys=True, separators=(",", ":")) for row in rows) + "\n",
                     encoding="utf8")
+                metadata["rows_sha256"] = sha_file(root / "rows.jsonl")
+                (root / "metadata.json").write_bytes(public.canonical(metadata) + b"\n")
                 with self.assertRaises(ValueError):
                     load_cache(root, small_manifest, "train")
             finally:
