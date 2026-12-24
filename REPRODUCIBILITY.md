@@ -279,6 +279,25 @@ the original producer and remain separate from any merged table being checked.
 
 ## Reproduce the two-frame mixer controls
 
+## UCF101 independent evaluation decoder binding
+
+The archived UCF101 evaluation roster is frozen by member names, archive
+digest, CRC, frame-rate metadata and the 694-row action-balanced selection.
+Pixel digests are decoder-dependent.  A host must therefore run the evaluation
+`reindex` mode once with its recorded FFmpeg and libarchive fingerprint.  This
+derives `evaluation-manifest-v2.json` from the frozen roster and writes a cache
+whose frames and row hashes use that same decoder.  The reindex step does not
+open the test split, change the roster, train a model or choose a checkpoint.
+The twelve checkpoints remain bound to the existing train/select manifest
+digest.  Scoring accepts only a derived manifest whose lineage names the
+legacy evaluation manifest digest.
+
+The bounded GPU runner is `tools/run_evaluation_v2.sh`.  It records the host
+environment, extracts the twelve frozen checkpoints, performs the decoder
+reindex, and scores the fixed endpoint and selection-best cases serially.  A
+decoder mismatch is a terminal engineering result.  It must be recorded and
+resolved by a new decoder-bound reindex package before any metric is reported.
+
 Use the training environment for this CPU-only check.
 
 ```sh

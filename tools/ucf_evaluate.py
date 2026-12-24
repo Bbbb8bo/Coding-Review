@@ -81,8 +81,16 @@ def read_config(path: str | Path = CONFIG) -> dict:
 
 def _manifest(path: str | Path, cfg: dict) -> tuple[Path, dict]:
     source = Path(path).resolve(strict=True)
-    need(source == MANIFEST.resolve(), "evaluation manifest path")
-    payload = load_manifest(source, expected_sha256=MANIFEST_SHA256)
+    if source == MANIFEST.resolve():
+        payload = load_manifest(source, expected_sha256=MANIFEST_SHA256)
+    else:
+        payload = load_manifest(source)
+        lineage = payload.get("source", {})
+        need(isinstance(lineage, dict) and
+             lineage.get("decoder_reindex_schema") ==
+             "g4l_evaluation_decoder_reindex_v1" and
+             lineage.get("derived_from_manifest_sha256") == MANIFEST_SHA256,
+             "evaluation decoder manifest lineage")
     need(payload["protocol_sha256"] == cfg["protocol_sha256"], "protocol binding")
     return source, payload
 
@@ -182,6 +190,29 @@ def cache(args: argparse.Namespace) -> None:
                       "config_sha256": CONFIG_SHA256}, sort_keys=True))
 
 
+def reindex(args: argparse.Namespace) -> None:
+    """Rebind the frozen evaluation roster to this host's decoder once."""
+    cfg = read_config(args.config)
+    from ucf_evaluation_reindex import reindex_evaluation
+    record = reindex_evaluation(
+        legacy_manifest=MANIFEST,
+        expected_legacy_sha256=MANIFEST_SHA256,
+        archive=args.archive,
+        destination=args.output,
+        library=args.library,
+        ffmpeg=args.ffmpeg,
+        limit_seconds=args.limit_seconds,
+    )
+    print(json.dumps({"status": "ok", "schema": record["schema"],
+                      "rows": record["row_count"],
+                      "mismatch_rows": record["mismatch_rows"],
+                      "manifest": record["manifest_path"],
+                      "cache": record["cache"],
+                      "config_sha256": CONFIG_SHA256,
+                      "protocol_sha256": cfg["protocol_sha256"]},
+                     sort_keys=True, allow_nan=False))
+
+
 def _expected_step(cfg: dict, seed: int, window: int, kind: str) -> int:
     if kind == "endpoint":
         return cfg["primary_step"]
@@ -243,6 +274,12 @@ def main(argv: list[str] | None = None) -> None:
     p_cache.add_argument("--library")
     p_cache.add_argument("--ffmpeg")
     p_cache.add_argument("--limit-seconds", type=float, default=7200)
+    p_reindex = sub.add_parser("reindex", help="rebind evaluation pixels to the host decoder")
+    p_reindex.add_argument("--archive", required=True)
+    p_reindex.add_argument("--output", required=True)
+    p_reindex.add_argument("--library")
+    p_reindex.add_argument("--ffmpeg")
+    p_reindex.add_argument("--limit-seconds", type=float, default=3600)
     p_score = sub.add_parser("score", help="score one frozen checkpoint")
     p_score.add_argument("--manifest", default=str(MANIFEST))
     p_score.add_argument("--cache", required=True)
@@ -261,6 +298,8 @@ def main(argv: list[str] | None = None) -> None:
         prepare(args)
     elif args.mode == "cache":
         cache(args)
+    elif args.mode == "reindex":
+        reindex(args)
     else:
         score(args)
 

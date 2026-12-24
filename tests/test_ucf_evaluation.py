@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from ucf_evaluate import (CONFIG_SHA256, MANIFEST_SHA256, TRAIN_CONFIG_SHA256,
-                          read_config)
+                          _manifest, read_config)
 from temporal_review.flow_residual import FlowResidual
 from temporal_review.public_models import state_hash
 from temporal_review.ucf_evaluation import (_action_metrics, load_checkpoint,
@@ -102,6 +102,35 @@ class UCFEvaluationContract(unittest.TestCase):
     def test_manifest_digest_is_pinned(self):
         digest = hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
         self.assertEqual(digest, MANIFEST_SHA256)
+
+    def test_decoder_rebound_manifest_lineage_is_accepted(self):
+        config = read_config()
+        payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        payload["source"] = dict(payload["source"])
+        payload["source"].update({
+            "decoder_reindex_schema": "g4l_evaluation_decoder_reindex_v1",
+            "derived_from_manifest_sha256": MANIFEST_SHA256,
+        })
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "evaluation-manifest-v2.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            loaded_path, loaded = _manifest(path, config)
+            self.assertEqual(loaded_path, path.resolve())
+            self.assertEqual(loaded["counts"], {"evaluation": 694})
+
+    def test_decoder_rebound_manifest_wrong_lineage_is_rejected(self):
+        config = read_config()
+        payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        payload["source"] = dict(payload["source"])
+        payload["source"].update({
+            "decoder_reindex_schema": "g4l_evaluation_decoder_reindex_v1",
+            "derived_from_manifest_sha256": "0" * 64,
+        })
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "evaluation-manifest-v2.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                _manifest(path, config)
 
 
 if __name__ == "__main__":
