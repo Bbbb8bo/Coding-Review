@@ -1,11 +1,20 @@
 """Local contract tests for the G4L train/select implementation."""
 import unittest
+import json
+import tempfile
+from pathlib import Path
 
 import numpy as np
 
 from temporal_review.flow_residual import FlowResidual
 from temporal_review.ucf_public import order_for_updates
-from temporal_review.ucf_training import ALLOWED_UPDATES, _action_metrics, flow_cache, train_case
+from temporal_review.ucf_training import (
+    ALLOWED_UPDATES,
+    _action_metrics,
+    _write_jsonl,
+    flow_cache,
+    train_case,
+)
 
 
 class UCFTrainingContract(unittest.TestCase):
@@ -44,6 +53,15 @@ class UCFTrainingContract(unittest.TestCase):
         self.assertEqual(len(scores), 101)
         self.assertAlmostEqual(scores[0]["mse"], 50.5)
         self.assertAlmostEqual(aggregate, 50.5)
+
+    def test_jsonl_evidence_writer_uses_text_mode_on_python312(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "selection_metrics.jsonl"
+            _write_jsonl(path, [{"step": 0, "mse": 0.25}])
+            self.assertEqual(
+                json.loads(path.read_text(encoding="utf-8")),
+                {"step": 0, "mse": 0.25},
+            )
 
     def test_model_provenance_can_be_ufc(self):
         model = FlowResidual(2, 2025, dataset="UCF101",

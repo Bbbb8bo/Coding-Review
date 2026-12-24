@@ -179,7 +179,7 @@ def _save_checkpoint(path: Path, model: FlowResidual, opt: torch.optim.Optimizer
 
 
 def _write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
-    with path.open("xb", encoding="utf-8", newline="\n") as stream:
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
         for record in records:
             stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True,
                                     separators=(",", ":"), allow_nan=False) + "\n")
@@ -257,7 +257,7 @@ def train_case(train_rows: list[dict[str, Any]], train_frames: np.ndarray,
         "metrics_sha256": sha_file(metrics_path),
         "elapsed_s": time.monotonic() - began,
     }
-    with (target / "run.json").open("xb", encoding="utf-8", newline="\n") as stream:
+    with (target / "run.json").open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(json.dumps(manifest, ensure_ascii=False, sort_keys=True,
                                 separators=(",", ":"), allow_nan=False) + "\n")
         stream.flush()
