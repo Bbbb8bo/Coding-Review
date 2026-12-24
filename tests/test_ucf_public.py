@@ -8,7 +8,9 @@ from pathlib import Path
 import numpy as np
 
 from temporal_review.public_models import ModelSpec
-from temporal_review.ucf_public import load_manifest, order_for_updates
+from temporal_review.public_loader import pixel_hash
+from temporal_review.ucf_public import load_cache, load_manifest, order_for_updates, sha_file
+import temporal_review.ucf_public as public
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,6 +66,48 @@ class UCFPublicContractTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_manifest(path)
+
+    def test_completed_cache_roundtrip_and_row_tamper_rejection(self):
+        rng = np.random.default_rng(119)
+        frames = rng.random((2, 20, 1, 64, 64), dtype=np.float32)
+        frames = np.rint(frames * 255).astype(np.float32) / np.float32(255)
+        rows = copy.deepcopy(self.manifest["rows"][:2])
+        for position, row in enumerate(rows):
+            row["position"] = position
+            row["source_sha256"] = pixel_hash(frames[position])
+            row["protected_tail_sha256"] = pixel_hash(frames[position, 8:10])
+            row["target_sha256"] = pixel_hash(frames[position, 10:])
+        small_manifest = copy.deepcopy(self.manifest)
+        small_manifest["rows"] = rows
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            np.save(root / "frames.npy", frames, allow_pickle=False)
+            with (root / "rows.jsonl").open("w", encoding="utf8", newline="\n") as stream:
+                for row in rows:
+                    stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
+            metadata = {
+                "schema": "ucf101_train_select_cache_v1", "role": "train", "rows": 2,
+                "shape": [2, 20, 1, 64, 64], "dtype": "float32",
+                "manifest": public._sha_bytes(public.canonical(small_manifest)),
+                "frames_sha256": sha_file(root / "frames.npy"),
+                "rows_sha256": sha_file(root / "rows.jsonl"), "elapsed_s": 0.0,
+            }
+            (root / "metadata.json").write_bytes(public.canonical(metadata) + b"\n")
+            old_train, old_select = public.TRAIN_COUNT, public.SELECTION_COUNT
+            public.TRAIN_COUNT, public.SELECTION_COUNT = 2, 2
+            try:
+                loaded_rows, loaded_frames = load_cache(root, small_manifest, "train")
+                self.assertEqual(len(loaded_rows), 2)
+                np.testing.assert_array_equal(loaded_frames, frames)
+                del loaded_frames
+                rows[0]["source_sha256"] = "0" * 64
+                (root / "rows.jsonl").write_text(
+                    "\n".join(json.dumps(row, sort_keys=True, separators=(",", ":")) for row in rows) + "\n",
+                    encoding="utf8")
+                with self.assertRaises(ValueError):
+                    load_cache(root, small_manifest, "train")
+            finally:
+                public.TRAIN_COUNT, public.SELECTION_COUNT = old_train, old_select
 
 
 if __name__ == "__main__":
