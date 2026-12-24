@@ -35,6 +35,9 @@ class SourceCheck(unittest.TestCase):
                 self.assertEqual(uc.resolve_archive_library(stream.name), stream.name)
                 load.assert_called_once_with(stream.name)
 
+    def test_ffmpeg_passthrough_option_is_legacy_compatible(self):
+        self.assertEqual(uc.PASSTHROUGH_SYNC, ('-vsync', '0'))
+
     def test_known_rates(self):
         for rate,scale,t in [(25,1,40000),(30000,1001,33366)]:
             self.assertEqual(uc.metadata(fake_header(rate,scale,t)),(26,'XVID',0,rate,scale,t))

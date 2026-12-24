@@ -186,12 +186,17 @@ def metadata(avi):
     return count, bytes(v[4:8]).decode('ascii'), start, rate, scale, dw[0]
 
 
+# `-vsync 0` is the legacy-compatible passthrough spelling accepted by
+# the Ubuntu 22.04 FFmpeg package and by newer FFmpeg releases.
+PASSTHROUGH_SYNC = ('-vsync', '0')
+
+
 def process(avi, ffmpeg, deadline):
     n, codec, start, rate, scale, usec = metadata(avi)
     opts = [ffmpeg, '-nostdin', '-hide_banner', '-nostats', '-xerror', '-threads', '1',
             '-filter_threads', '1', '-protocol_whitelist', 'pipe']
     src = ['-f', 'avi', '-i', 'pipe:0', '-map', '0:v:0', '-an', '-sn', '-dn']
-    dst = ['-fps_mode', 'passthrough', '-threads', '1', '-f', 'rawvideo', 'pipe:1']
+    dst = [*PASSTHROUGH_SYNC, '-threads', '1', '-f', 'rawvideo', 'pipe:1']
     crop = 'crop=240:240:40:0,scale=64:64:flags=area,format=gray'
     t = monotonic()
     native, err = pipe(opts+['-loglevel','info']+src+['-vf','showinfo','-pix_fmt','yuv420p']+dst, avi, deadline)
