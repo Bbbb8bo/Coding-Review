@@ -1,0 +1,24 @@
+{
+  "aggregation": "mean within action, then equal mean across 101 actions",
+  "actions": 101,
+  "batch_size": 8,
+  "dataset": "UCF101",
+  "evaluation_access": true,
+  "evaluation_count": 694,
+  "manifest_schema": "ucf101_evaluation_manifest_v1",
+  "prediction_horizon": 10,
+  "primary_checkpoint_rule": "endpoint step 3000 for every seed and window",
+  "primary_step": 3000,
+  "protocol_sha256": "784c6a3b5349c6bece7a1773c3d69161dc5a0b2cb369c8ed3b2b9474969d0c61",
+  "seeds": [2024, 2025, 2026],
+  "secondary_checkpoint_rule": "minimum selection action-balanced MSE among saved checkpoints, earliest tie",
+  "secondary_steps": {
+    "2024": {"2": 2250, "10": 2550},
+    "2025": {"2": 2550, "10": 2850},
+    "2026": {"2": 1650, "10": 150}
+  },
+  "test_access": false,
+  "train_config_sha256": "5533b61996400e5969bc08fd434c561df04ac64273173847cbd900e6507be4ea",
+  "train_manifest_sha256": "04082e644b12c4979b18d3dcb292f3bb0869291c60f83caa3f3e65b4d393f118",
+  "windows": [2, 10]
+}
