@@ -52,7 +52,7 @@ class ModelSpec:
         need(type(self.window) is int and self.window in (2, 10), "window")
         need(self.family != "simvp_native2" or self.window == 2, "native T2")
         need(type(self.seed) is int and 0 <= self.seed < 2**63, "seed")
-        need(self.dataset in ("fixture", "MovingMNIST", "KTH"), "dataset")
+        need(self.dataset in ("fixture", "MovingMNIST", "KTH", "UCF101"), "dataset")
         for k in (self.manifest_sha256, self.config_sha256):
             need(isinstance(k,str) and re.fullmatch("[a-f0-9]{64}", k), "fingerprint")
         if self.train_mean is not None:

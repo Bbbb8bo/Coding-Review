@@ -38,12 +38,16 @@ def flow_from_history(history):
 class FlowResidual(torch.nn.Module):
     """Forward requires a history of the model's exact length and its frozen flow forecast."""
 
-    def __init__(self, window, seed):
+    def __init__(self, window, seed, *, dataset="fixture",
+                 manifest_sha256="0"*64, config_sha256="0"*64):
         super().__init__()
         need(type(window) is int and window in (2, 10), "window")
         need(type(seed) is int and 0 <= seed < 2**63, "seed")
-        # This initial backbone is data-free. Run provenance belongs to the experiment, not this factory.
-        spec = ModelSpec("simvp_lite_v1", window, seed, "fixture", "0"*64, "0"*64)
+        # This initial backbone is data-free. Provenance is carried in the
+        # immutable model spec, while pixels are supplied only to forward().
+        spec = ModelSpec("simvp_lite_v1", window, seed, dataset,
+                         manifest_sha256, config_sha256)
+        self.spec = spec
         base = Predictor(spec)
         self.net = (native_scale(spec, state_hash(base)) if window == 2 else base).net
         self.window = window

@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import ctypes.util
+import shutil
 from time import monotonic
 import zlib
 import numpy as np
@@ -19,6 +21,25 @@ import numpy as np
 def require(ok, msg):
     if not ok:
         raise ValueError(msg)
+
+
+def resolve_archive_library(candidate=None):
+    """Resolve libarchive without inventing a download or changing the system."""
+    if candidate:
+        path = Path(candidate)
+        require(path.is_file() and not path.is_symlink(), 'libarchive path')
+        return str(path)
+    found = ctypes.util.find_library('archive')
+    require(found is not None, 'libarchive unavailable')
+    return found
+
+
+def resolve_ffmpeg(candidate=None):
+    """Resolve an existing ffmpeg executable. Network installation is forbidden."""
+    found = str(candidate) if candidate else shutil.which('ffmpeg')
+    require(found is not None and Path(found).exists() and not Path(found).is_dir(),
+            'ffmpeg unavailable')
+    return found
 
 
 def digest(data):

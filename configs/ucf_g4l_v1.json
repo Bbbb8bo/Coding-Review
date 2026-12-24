@@ -1,0 +1,17 @@
+{
+  "aggregation": "group_then_action",
+  "batch_size": 8,
+  "dataset": "UCF101",
+  "evaluation_access": false,
+  "flow": "Horn-Schunck on the final two history frames only",
+  "interval": 150,
+  "manifest_schema": "ucf101_train_select_manifest_v1",
+  "objective": "unclipped residual MSE",
+  "prediction_horizon": 10,
+  "protocol_sha256": "784c6a3b5349c6bece7a1773c3d69161dc5a0b2cb369c8ed3b2b9474969d0c61",
+  "seeds": [2024, 2025, 2026],
+  "selection_count": 298,
+  "train_count": 1390,
+  "updates": 3000,
+  "windows": [2, 10]
+}

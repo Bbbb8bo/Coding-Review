@@ -3769,3 +3769,44 @@ coverage. Its measured budget does not carry over to a different layout.
 ```bash
 python -B -m unittest tests.test_ucf_layout tests.test_group_comparison
 ```
+
+### G4L UCF101 train/select entry
+
+`configs/ucf_g4l_v1.json` freezes the G4L train/select contract. It binds the
+UCF101 metadata manifest, the 1,390 train members and 298 selection members,
+the 2/10-frame windows, seeds 2024/2025/2026, batch size 8, 3,000 updates,
+150-update checkpoints, Horn--Schunck offsets from the final two history
+frames, unclipped residual MSE for training and clipped action-balanced MSE
+for selection. The config SHA-256 is
+`5533b61996400e5969bc08fd434c561df04ac64273173847cbd900e6507be4ea`.
+
+The manifest and cache APIs have no evaluation or test role. A cache build
+reads only the pinned RAR members for `train` or `selection`, decodes frames in
+memory, verifies archive and pixel hashes, then writes a new cache. A changed
+archive leaves the partial directory for inspection and fails closed. Training
+requires completed train and selection caches and writes one run directory
+without overwriting an existing directory.
+
+Run the synthetic engineering check without UCF101 data or a GPU.
+
+```bash
+python -B tools/ucf_train.py smoke
+python -B -m unittest tests.test_ucf_public tests.test_ucf_training
+```
+
+The real entry points are intentionally explicit. They require a previously
+audited manifest and an existing archive or cache. No command downloads data,
+opens evaluation members, or retries a failed pass.
+
+```bash
+python -B tools/ucf_train.py cache --manifest study-manifest-v2.json \
+  --archive UCF101.rar --role train --output cache/train
+python -B tools/ucf_train.py cache --manifest study-manifest-v2.json \
+  --archive UCF101.rar --role selection --output cache/selection
+python -B tools/ucf_train.py train --manifest study-manifest-v2.json \
+  --train-cache cache/train --selection-cache cache/selection \
+  --seed 2024 --window 2 --device cuda --output runs/seed2024-w2
+```
+
+The example does not grant permission to use an evaluation split. Formal
+evaluation and any GPU run remain separate authorization decisions.
