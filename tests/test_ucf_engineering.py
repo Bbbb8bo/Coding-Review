@@ -1,7 +1,9 @@
 """Offline unit tests for clip isolation. No external programs or datasets required."""
 import io
 import struct
+import tempfile
 import unittest
+from unittest.mock import patch
 import zlib
 from dataclasses import replace
 
@@ -21,6 +23,18 @@ def fake_header(rate, scale, usec, count=26):
 
 
 class SourceCheck(unittest.TestCase):
+    def test_archive_library_must_be_loadable(self):
+        with patch.object(uc.ctypes.util, 'find_library', return_value='libarchive.so.13'), \
+             patch.object(uc.ctypes, 'CDLL', side_effect=OSError):
+            with self.assertRaisesRegex(ValueError, 'libarchive unavailable'):
+                uc.resolve_archive_library()
+
+    def test_archive_library_candidate_is_loaded(self):
+        with tempfile.NamedTemporaryFile(suffix='.so') as stream:
+            with patch.object(uc.ctypes, 'CDLL', return_value=object()) as load:
+                self.assertEqual(uc.resolve_archive_library(stream.name), stream.name)
+                load.assert_called_once_with(stream.name)
+
     def test_known_rates(self):
         for rate,scale,t in [(25,1,40000),(30000,1001,33366)]:
             self.assertEqual(uc.metadata(fake_header(rate,scale,t)),(26,'XVID',0,rate,scale,t))

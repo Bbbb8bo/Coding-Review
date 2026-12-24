@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import ctypes
 import ctypes.util
 import shutil
 from time import monotonic
@@ -24,13 +25,18 @@ def require(ok, msg):
 
 
 def resolve_archive_library(candidate=None):
-    """Resolve libarchive without inventing a download or changing the system."""
+    """Resolve and load libarchive without changing the system."""
     if candidate:
         path = Path(candidate)
         require(path.is_file() and not path.is_symlink(), 'libarchive path')
-        return str(path)
-    found = ctypes.util.find_library('archive')
-    require(found is not None, 'libarchive unavailable')
+        found = str(path)
+    else:
+        found = ctypes.util.find_library('archive')
+        require(found is not None, 'libarchive unavailable')
+    try:
+        ctypes.CDLL(found)
+    except (OSError, TypeError):
+        raise ValueError('libarchive unavailable')
     return found
 
 
