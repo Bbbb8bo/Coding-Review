@@ -30,6 +30,7 @@ BATCH_SIZE = 8
 DEFAULT_UPDATES = 3000
 DEFAULT_INTERVAL = 150
 WINDOWS = (2, 10)
+ALLOWED_UPDATES = (150, 3000)
 
 
 def _need(condition: bool, field: str) -> None:
@@ -194,7 +195,7 @@ def train_case(train_rows: list[dict[str, Any]], train_frames: np.ndarray,
                output: str | os.PathLike[str]) -> dict[str, Any]:
     """Train one frozen seed/window case and save auditable checkpoints."""
     _need(type(seed) is int and 0 <= seed < 2**63, "seed")
-    _need(window in WINDOWS and type(updates) is int and updates > 0 and
+    _need(window in WINDOWS and type(updates) is int and updates in ALLOWED_UPDATES and
           type(interval) is int and interval > 0 and updates % interval == 0,
           "training schedule")
     _digest(manifest_sha256, "manifest sha256")
@@ -248,6 +249,7 @@ def train_case(train_rows: list[dict[str, Any]], train_frames: np.ndarray,
         "schema": "ucf101_flow_residual_run_v1",
         "dataset": "UCF101", "seed": seed, "window": window,
         "updates": updates, "interval": interval, "batch_size": BATCH_SIZE,
+        "schedule": "pilot_150" if updates == 150 else "formal_3000",
         "device": str(dev), "manifest_sha256": manifest_sha256,
         "config_sha256": config_sha256, "order_sha256": hashlib.sha256(
             order.astype("<i8", copy=False).tobytes()).hexdigest(),
@@ -263,5 +265,5 @@ def train_case(train_rows: list[dict[str, Any]], train_frames: np.ndarray,
     return manifest
 
 
-__all__ = ["BATCH_SIZE", "DEFAULT_INTERVAL", "DEFAULT_UPDATES", "HORIZON",
+__all__ = ["ALLOWED_UPDATES", "BATCH_SIZE", "DEFAULT_INTERVAL", "DEFAULT_UPDATES", "HORIZON",
            "flow_cache", "evaluate", "train_case"]

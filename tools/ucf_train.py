@@ -30,7 +30,7 @@ from temporal_review.flow_residual import FlowResidual, optimizer, step
 from temporal_review.ucf_public import (EXPECTED_MANIFEST_SHA256, cache_role,
                                         load_cache, load_manifest, order_for_updates,
                                         sha_file)
-from temporal_review.ucf_training import flow_cache, train_case
+from temporal_review.ucf_training import ALLOWED_UPDATES, flow_cache, train_case
 
 
 CONFIG = ROOT / "configs" / "ucf_g4l_v1.json"
@@ -143,7 +143,7 @@ def main(argv=None):
     p_train.add_argument("--selection-cache", required=True)
     p_train.add_argument("--seed", type=int, required=True)
     p_train.add_argument("--window", type=int, choices=(2, 10), required=True)
-    p_train.add_argument("--updates", type=int, default=3000)
+    p_train.add_argument("--updates", type=int, choices=ALLOWED_UPDATES, default=3000)
     p_train.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
     p_train.add_argument("--output", required=True)
     args = parser.parse_args(argv)

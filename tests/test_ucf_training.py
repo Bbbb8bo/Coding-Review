@@ -5,7 +5,7 @@ import numpy as np
 
 from temporal_review.flow_residual import FlowResidual
 from temporal_review.ucf_public import order_for_updates
-from temporal_review.ucf_training import _action_metrics, flow_cache
+from temporal_review.ucf_training import ALLOWED_UPDATES, _action_metrics, flow_cache, train_case
 
 
 class UCFTrainingContract(unittest.TestCase):
@@ -50,6 +50,15 @@ class UCFTrainingContract(unittest.TestCase):
                              manifest_sha256="a" * 64, config_sha256="b" * 64)
         self.assertEqual(model.spec.dataset, "UCF101")
         self.assertEqual(model.spec.manifest_sha256, "a" * 64)
+
+    def test_only_pilot_and_formal_update_budgets_are_allowed(self):
+        self.assertEqual(ALLOWED_UPDATES, (150, 3000))
+        with self.assertRaises(ValueError):
+            train_case([], np.empty((0, 20, 1, 64, 64), dtype=np.float32),
+                       [], np.empty((0, 20, 1, 64, 64), dtype=np.float32),
+                       seed=2024, window=2, updates=450,
+                       manifest_sha256="a" * 64, config_sha256="b" * 64,
+                       output="unused-g4l-test-output")
 
 
 if __name__ == "__main__":
