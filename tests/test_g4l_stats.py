@@ -31,6 +31,14 @@ class G4LStatsTests(unittest.TestCase):
                         "checkpoint_kind": kind,
                         "sample_count": 694,
                         "action_count": 101,
+                        "dataset": "UCF101",
+                        "split": "evaluation",
+                        "schema": "ucf101_evaluation_metrics_v1",
+                        "config_sha256": "config",
+                        "evaluation_manifest_sha256": "manifest",
+                        "evaluation_cache_frames_sha256": "frames",
+                        "evaluation_cache_rows_sha256": "rows",
+                        "evaluation_cache_schema": "ucf101_evaluation_cache_v1",
                         "actions": actions,
                         "samples": samples,
                     }
@@ -76,6 +84,26 @@ class G4LStatsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._write_fixture(root, duplicate_sample=True)
+            with self.assertRaises(StatsError):
+                discover_metrics(root)
+
+    def test_discover_metrics_rejects_shared_metadata_or_action_mapping_drift(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._write_fixture(root)
+            path = root / "metrics-seed2025-window10-endpoint.json"
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["evaluation_cache_rows_sha256"] = "different"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaises(StatsError):
+                discover_metrics(root)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._write_fixture(root)
+            path = root / "metrics-seed2025-window10-endpoint.json"
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["samples"][0]["action"] = "A100"
+            path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaises(StatsError):
                 discover_metrics(root)
         with tempfile.TemporaryDirectory() as directory:

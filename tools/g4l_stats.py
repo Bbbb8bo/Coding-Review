@@ -50,6 +50,17 @@ def _read_json(path: Path) -> dict[str, Any]:
 def discover_metrics(root: Path) -> dict[tuple[str, int, int], dict[str, Any]]:
     files = sorted(root.glob("metrics-seed*-window*-*.json"))
     metrics: dict[tuple[str, int, int], dict[str, Any]] = {}
+    invariant_fields = (
+        "dataset",
+        "split",
+        "schema",
+        "config_sha256",
+        "evaluation_manifest_sha256",
+        "evaluation_cache_frames_sha256",
+        "evaluation_cache_rows_sha256",
+        "evaluation_cache_schema",
+    )
+    invariant_values: tuple[Any, ...] | None = None
     for path in files:
         match = METRIC_RE.match(path.name)
         if match is None:
@@ -69,6 +80,11 @@ def discover_metrics(root: Path) -> dict[tuple[str, int, int], dict[str, Any]]:
             raise StatsError(f"sample_count mismatch in {path.name}")
         if value.get("action_count") != EXPECTED_ACTIONS:
             raise StatsError(f"action_count mismatch in {path.name}")
+        current_invariants = tuple(value.get(field) for field in invariant_fields)
+        if invariant_values is None:
+            invariant_values = current_invariants
+        elif current_invariants != invariant_values:
+            raise StatsError(f"shared evaluation metadata mismatch in {path.name}")
         actions = value.get("actions")
         if not isinstance(actions, list) or len(actions) != EXPECTED_ACTIONS:
             raise StatsError(f"actions mismatch in {path.name}")
@@ -96,6 +112,7 @@ def discover_metrics(root: Path) -> dict[tuple[str, int, int], dict[str, Any]]:
     if len(action_sets) != 1:
         raise StatsError("metric files do not share one action roster")
     sample_sets = set()
+    sample_action_sets = set()
     for value in metrics.values():
         samples = value.get("samples")
         if not isinstance(samples, list) or len(samples) != EXPECTED_SAMPLES:
@@ -111,8 +128,11 @@ def discover_metrics(root: Path) -> dict[tuple[str, int, int], dict[str, Any]]:
             sample_map[sample_id] = (row["action"], float(mse))
         value["_sample_map"] = sample_map
         sample_sets.add(tuple(sorted(sample_map)))
+        sample_action_sets.add(tuple(sorted((sample_id, action) for sample_id, (action, _mse) in sample_map.items())))
     if len(sample_sets) != 1:
         raise StatsError("metric files do not share one sample roster")
+    if len(sample_action_sets) != 1:
+        raise StatsError("metric files do not share one sample-to-action mapping")
     return metrics
 
 
@@ -267,7 +287,7 @@ def _write_difference_svg(path: Path, rows: list[dict[str, Any]], ci_rows: list[
         parts.append(_svg_text(x, height - 62, "mean", 11, "middle", "bold"))
     parts.append(_svg_text(24, top + plot_h / 2, "MSE difference", 12, "middle"))
     parts.append(f'<g transform="translate(24,{top + plot_h / 2}) rotate(-90)">{_svg_text(0, 0, "MSE difference", 12, "middle")}</g>')
-    parts.append(_svg_text(width - 50, height - 25, "bars: seed effects, dot and whisker: three-seed mean with 95% paired action bootstrap CI", 11, "end"))
+    parts.append(_svg_text(width - 50, height - 25, "bars: 3 seed-specific effects; dot and whisker: mean with 95% seed-and-action interval", 11, "end"))
     parts.append("</svg>")
     path.write_text("\n".join(parts), encoding="utf-8")
 
@@ -298,7 +318,7 @@ def _write_distribution_svg(path: Path, action_rows: list[dict[str, Any]]) -> No
         jitter = np.linspace(-48, 48, len(values))
         for value, offset in zip(values, jitter):
             parts.append(f'<circle cx="{scale_x(float(value)):.2f}" cy="{y+offset:.2f}" r="2.3" fill="{colors[kind]}" opacity="0.42"/>')
-        parts.append(_svg_text(left, y + 88, f"n={len(values)} actions", 11, "start"))
+        parts.append(_svg_text(left, y + 88, f"n={len(values)} seed×action cells, not independent", 11, "start"))
         parts.append(_svg_text(width-right, y + 88, f"mean={np.mean(values):+.6f}", 11, "end"))
     for tick in np.linspace(lo, hi, 9):
         x = scale_x(float(tick))
@@ -343,7 +363,8 @@ def _write_markdown(
         )
     lines.extend([
         "",
-        "fixed_seed_action 区间把训练 seed 视为固定条件，适合描述当前三次训练的动作类别不确定性。seed_and_action 区间同时重采样 3 个训练 seed，得到 seed-aware 区间。动作内视频均值按冻结评价清单处理，没有把视频误写成独立训练重复。三种 seed 的数量只有 3，所有区间都不应被解释成广泛泛化保证。",
+        "fixed_seed_action 区间把训练 seed 视为固定条件，适合描述当前三次训练的动作类别不确定性。seed_and_action 区间同时重采样 3 个训练 seed，得到 seed-aware descriptive interval。动作内视频均值按冻结评价清单处理，没有把视频误写成独立训练重复。三种 seed 的数量只有 3，所有区间都不应被解释成广泛泛化保证。",
+        "selection_best 只作为条件性稳健性口径。当前清单记录了选择后的步数和哈希，但没有保存选择集分数或独立证明 evaluation 未参与选点，因此不能把它称为无偏估计。",
         "",
         "## sample-weighted 敏感性分析",
         "",
