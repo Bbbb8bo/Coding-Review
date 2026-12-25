@@ -6,7 +6,7 @@ RUNS="${1:-$ROOT/../runs/g4l-evaluation-v1}"
 DEVICE="${2:-cuda}"
 MANIFEST="${3:-$RUNS/reindex/evaluation-manifest-v2.json}"
 ENTRY="${4:-$ROOT/../G4L-4090D-10.py}"
-CACHE="$RUNS/cache"
+CACHE="${5:-$RUNS/cache}"
 CHECKPOINTS="$RUNS/checkpoints"
 
 test -d "$CACHE"

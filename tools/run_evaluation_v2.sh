@@ -45,5 +45,6 @@ run_logged reindex python -I -B -u "$ENTRY" reindex \
   --archive "$INPUT/UCF101.rar" --output "$RUNS/reindex" \
   --limit-seconds "$(( $(remaining_seconds) - 600 ))"
 run_logged scores bash "$ROOT/tools/run_eval_scores.sh" "$RUNS" cuda \
-  "$RUNS/reindex/evaluation-manifest-v2.json" "$ENTRY"
+  "$RUNS/reindex/evaluation-manifest-v2.json" "$ENTRY" \
+  "$RUNS/reindex/cache"
 echo 'G4L_EVALUATION_COMPLETE'
