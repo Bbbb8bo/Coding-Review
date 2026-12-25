@@ -193,7 +193,7 @@ def cache(args: argparse.Namespace) -> None:
 def reindex(args: argparse.Namespace) -> None:
     """Rebind the frozen evaluation roster to this host's decoder once."""
     cfg = read_config(args.config)
-    from ucf_evaluation_reindex import reindex_evaluation
+    from tools.ucf_evaluation_reindex import reindex_evaluation
     record = reindex_evaluation(
         legacy_manifest=MANIFEST,
         expected_legacy_sha256=MANIFEST_SHA256,
