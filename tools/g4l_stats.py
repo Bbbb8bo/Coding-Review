@@ -504,9 +504,21 @@ def run(evidence_root: Path, output: Path, bootstrap_count: int = DEFAULT_BOOTST
         "inputs": {Path(value["_path"]).name: _hash_file(Path(value["_path"])) for value in metrics.values()},
         "outputs": {},
     }
-    for path in sorted(output.iterdir()):
-        if path.is_file() and path.name != "g4l_stats_manifest.json":
-            manifest["outputs"][path.name] = _hash_file(path)
+    generated_names = (
+        "g4l_main_table.csv",
+        "g4l_action_differences.csv",
+        "g4l_bootstrap_ci.csv",
+        "g4l_sample_weighted_sensitivity.csv",
+        "g4l_sample_weighted_bootstrap_ci.csv",
+        "g4l_main_table.md",
+        "g4l_window_difference.svg",
+        "g4l_action_delta_distribution.svg",
+    )
+    for name in generated_names:
+        path = output / name
+        if not path.is_file():
+            raise StatsError(f"generated output is missing: {name}")
+        manifest["outputs"][name] = _hash_file(path)
     (output / "g4l_stats_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return {"main_rows": main_rows, "action_rows": action_rows, "ci_rows": ci_rows, "manifest": manifest}
 
