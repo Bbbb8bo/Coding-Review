@@ -319,7 +319,7 @@ def _write_markdown(
     lines = [
         "# G4L UCF101 主表与配对 bootstrap 统计",
         "",
-        "主评价单位是动作类别。每个 seed 内用 101 个动作的长窗减短窗差值做配对 bootstrap。结果同时报告固定训练 seed 条件下的区间，以及对 3 个训练 seed 和动作类别都重采样的保守区间。",
+        "主评价单位是动作类别。每个 seed 内用 101 个动作的长窗减短窗差值做配对 bootstrap。结果同时报告固定训练 seed 条件下的区间，以及同时重采样 3 个训练 seed 和动作类别的 seed-aware 区间。",
         "",
         "## 主表",
         "",
@@ -343,7 +343,7 @@ def _write_markdown(
         )
     lines.extend([
         "",
-        "fixed_seed_action 区间把训练 seed 视为固定条件，适合描述当前三次训练的动作类别不确定性。seed_and_action 区间同时重采样 3 个训练 seed，范围更宽，适合避免把三次训练误写成大量独立重复。三种 seed 的数量只有 3，所有区间都不应被解释成广泛泛化保证。",
+        "fixed_seed_action 区间把训练 seed 视为固定条件，适合描述当前三次训练的动作类别不确定性。seed_and_action 区间同时重采样 3 个训练 seed，得到 seed-aware 区间。动作内视频均值按冻结评价清单处理，没有把视频误写成独立训练重复。三种 seed 的数量只有 3，所有区间都不应被解释成广泛泛化保证。",
         "",
         "## sample-weighted 敏感性分析",
         "",
