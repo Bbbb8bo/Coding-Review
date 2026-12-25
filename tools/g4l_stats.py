@@ -458,7 +458,7 @@ def run(evidence_root: Path, output: Path, bootstrap_count: int = DEFAULT_BOOTST
     _write_distribution_svg(output / "g4l_action_delta_distribution.svg", action_rows)
     manifest = {
         "schema": "g4l_stats_manifest_v1",
-        "evidence_root": str(evidence_root),
+        "evidence_root": evidence_root.name,
         "metric_count": len(metrics),
         "action_count": len(action_names),
         "sample_count": EXPECTED_SAMPLES,
@@ -471,7 +471,7 @@ def run(evidence_root: Path, output: Path, bootstrap_count: int = DEFAULT_BOOTST
                 "seed": seed,
                 "window": window,
                 "checkpoint_step": metrics[(kind, seed, window)].get("checkpoint_step"),
-                "checkpoint_path": metrics[(kind, seed, window)].get("checkpoint_path"),
+                "checkpoint_path": Path(str(metrics[(kind, seed, window)].get("checkpoint_path"))).name,
                 "checkpoint_sha256": metrics[(kind, seed, window)].get("checkpoint_sha256"),
                 "checkpoint_model_sha256": metrics[(kind, seed, window)].get("checkpoint_model_sha256"),
             }
