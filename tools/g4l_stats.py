@@ -144,6 +144,42 @@ def _hash_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _load_provenance(evidence_root: Path, metrics: dict[tuple[str, int, int], dict[str, Any]]) -> dict[str, Any]:
+    """Load portable package, archive and decoder provenance when supplied."""
+    first = metrics[(KINDS[0], SEEDS[0], WINDOWS[0])]
+    provenance: dict[str, Any] = {
+        "config_sha256": first.get("config_sha256"),
+        "evaluation_manifest_sha256": first.get("evaluation_manifest_sha256"),
+        "cache_frames_sha256": first.get("evaluation_cache_frames_sha256"),
+        "cache_rows_sha256": first.get("evaluation_cache_rows_sha256"),
+        "cache_schema": first.get("evaluation_cache_schema"),
+    }
+    reindex_path = evidence_root / "reindex" / "reindex.json"
+    if reindex_path.is_file():
+        reindex = _read_json(reindex_path)
+        provenance["reindex_schema"] = reindex.get("schema")
+        provenance["archive_sha256"] = reindex.get("archive_sha256")
+        tools = reindex.get("tools")
+        if isinstance(tools, dict):
+            if tools.get("ffmpeg_version") is not None:
+                provenance["decoder"] = tools["ffmpeg_version"]
+            if tools.get("ffmpeg_sha256") is not None:
+                provenance["decoder_sha256"] = tools["ffmpeg_sha256"]
+    hash_path = evidence_root / "input-sha256.txt"
+    if hash_path.is_file():
+        hashes: dict[str, str] = {}
+        for line in hash_path.read_text(encoding="utf-8").splitlines():
+            parts = line.strip().split(None, 1)
+            if len(parts) == 2 and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
+                hashes[Path(parts[1]).name] = parts[0].lower()
+        for name in sorted(hashes):
+            if name.lower().startswith("g4l-") and name.lower().endswith(".zip"):
+                provenance["evaluation_package_sha256"] = hashes[name]
+                break
+        provenance.setdefault("archive_sha256", hashes.get("UCF101.rar"))
+    return {key: value for key, value in provenance.items() if value is not None}
+
+
 def _bootstrap_fixed_seed(
     short: np.ndarray,
     long: np.ndarray,
@@ -486,6 +522,20 @@ def run(evidence_root: Path, output: Path, bootstrap_count: int = DEFAULT_BOOTST
         "seeds": list(SEEDS),
         "windows": list(WINDOWS),
         "checkpoint_kinds": list(KINDS),
+        "shared_identities": {
+            field: metrics[(KINDS[0], SEEDS[0], WINDOWS[0])].get(field)
+            for field in (
+                "dataset",
+                "split",
+                "schema",
+                "config_sha256",
+                "evaluation_manifest_sha256",
+                "evaluation_cache_frames_sha256",
+                "evaluation_cache_rows_sha256",
+                "evaluation_cache_schema",
+            )
+        },
+        "provenance": _load_provenance(evidence_root, metrics),
         "checkpoint_selection": {
             f"{kind}/seed{seed}/window{window}": {
                 "checkpoint_kind": kind,

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.g4l_stats import StatsError, _bootstrap_fixed_seed, _bootstrap_seed_and_action, discover_metrics
+from tools.g4l_stats import StatsError, _bootstrap_fixed_seed, _bootstrap_seed_and_action, _load_provenance, discover_metrics
 
 
 class G4LStatsTests(unittest.TestCase):
@@ -97,6 +97,7 @@ class G4LStatsTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaises(StatsError):
                 discover_metrics(root)
+
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._write_fixture(root)
@@ -112,6 +113,25 @@ class G4LStatsTests(unittest.TestCase):
             with self.assertRaises(StatsError):
                 discover_metrics(root)
 
-
+    def test_provenance_is_portable_and_uses_metric_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._write_fixture(root)
+            (root / "reindex").mkdir()
+            (root / "reindex" / "reindex.json").write_text(json.dumps({
+                "schema": "reindex_v1",
+                "archive_sha256": "a" * 64,
+                "tools": {"ffmpeg_version": "ffmpeg version 4.4.2", "ffmpeg_sha256": "b" * 64},
+            }), encoding="utf-8")
+            (root / "input-sha256.txt").write_text(
+                "".join(("c" * 64 + "  /tmp/G4L-4090D-12.zip\n", "a" * 64 + "  /tmp/UCF101.rar\n")),
+                encoding="utf-8",
+            )
+            metrics = discover_metrics(root)
+            provenance = _load_provenance(root, metrics)
+            self.assertEqual(provenance["config_sha256"], "config")
+            self.assertEqual(provenance["archive_sha256"], "a" * 64)
+            self.assertEqual(provenance["evaluation_package_sha256"], "c" * 64)
+            self.assertNotIn("/tmp", json.dumps(provenance))
 if __name__ == "__main__":
     unittest.main()
