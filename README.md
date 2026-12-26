@@ -3810,3 +3810,21 @@ python -B tools/ucf_train.py train --manifest study-manifest-v2.json \
 
 The example does not grant permission to use an evaluation split. Formal
 evaluation and any GPU run remain separate authorization decisions.
+
+### G5 standard-forecaster replication
+
+`configs/standard_replication_v1.json` and
+`temporal_review/standard_training.py` define the frozen standard-model
+replication requested by the first Weak Reject review. The adapter follows the
+SimVPv2 gSTA implementation at commit
+`eecf8a3078f0a178dbc7b28723da20f94ce36985` and records its Apache 2.0
+provenance in `third_party/`. It reads only the existing public-v2
+`train-select-1` bundle, supports KTH and Moving MNIST, both context windows,
+three seeds, and the 3,000-update budget with 150-update checkpoints.
+
+The two-frame interface uses explicit temporal and skip projections to produce
+the fixed ten-frame horizon. The resulting parameter count is reported per
+window. This is an adaptation for the frozen protocol, so it must be described
+as a SimVPv2-style audited adapter rather than silently claimed to be an
+unchanged upstream training script. The standard model is a replication check,
+not evidence that the original lightweight result has already generalized.
