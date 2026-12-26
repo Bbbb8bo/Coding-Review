@@ -154,7 +154,9 @@ def _score(model: StandardPredictor, selection, device: torch.device) -> tuple[n
 
 
 def train_case(spec: StandardSpec, train, selection, order: list[int], folder: Path, device: torch.device,
-               *, interval: int = INTERVAL, config_path: Path | None = None) -> dict:
+               *, interval: int = INTERVAL, config_path: Path | None = None,
+               checkpoint_mode: str = "full") -> dict:
+    need(checkpoint_mode in ("full", "compact"), "checkpoint mode")
     need(len(order) > 0 and len(order) % BATCH_SIZE == 0, "order length")
     need(len(order) // BATCH_SIZE % interval == 0 or len(order) // BATCH_SIZE == 1, "checkpoint interval")
     need(all(0 <= index < len(train[0]) for index in order), "order bounds")
@@ -232,20 +234,25 @@ def train_case(spec: StandardSpec, train, selection, order: list[int], folder: P
             with error_path.open("xb") as stream:
                 np.save(stream, errors, allow_pickle=False)
             checkpoint_path = folder / f"{step:04d}.pt"
+            payload = {"binding": binding, "step": step, "model_sha256": model_sha,
+                       "model": model.state_dict()}
+            if checkpoint_mode == "full":
+                payload.update({"optimizer": optimizer.state_dict(), "cpu_rng": after[0],
+                                "cuda_rng": after[1], "python_rng": random.getstate()})
             with checkpoint_path.open("xb") as stream:
-                torch.save({"binding": binding, "step": step, "model_sha256": model_sha,
-                            "model": model.state_dict(), "optimizer": optimizer.state_dict(),
-                            "cpu_rng": after[0], "cuda_rng": after[1], "python_rng": random.getstate()}, stream)
+                torch.save(payload, stream)
                 stream.flush()
                 os.fsync(stream.fileno())
             record = {"step": step, "mse": mse, "select_s": time.perf_counter() - score_start,
+                      "checkpoint_mode": checkpoint_mode,
                       "model_sha256": model_sha, "checkpoint_sha256": digest(checkpoint_path),
                       "errors_sha256": digest(error_path), "ready_s": time.perf_counter() - start}
             journal.write(json.dumps(record, allow_nan=False, separators=(",", ":")) + "\n")
             journal.flush()
             ready.append(record)
     return {"binding": binding, "ready": ready, "model_parameters": model.capacity()["total"],
-            "final_step": len(order) // BATCH_SIZE, "elapsed_s": time.perf_counter() - start}
+            "checkpoint_mode": checkpoint_mode, "final_step": len(order) // BATCH_SIZE,
+            "elapsed_s": time.perf_counter() - start}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -257,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--updates", type=int, default=3000)
     parser.add_argument("--interval", type=int, default=INTERVAL)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--checkpoint-mode", choices=("full", "compact"), default="full")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--config", type=Path, default=Path(__file__).resolve().parents[1] / "configs" / "standard_replication_v1.json")
     args = parser.parse_args(argv)
@@ -275,7 +283,8 @@ def main(argv: list[str] | None = None) -> int:
     device = torch.device(args.device)
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("cuda unavailable")
-    result = train_case(spec, train, selection, order, args.output, device, interval=args.interval, config_path=args.config)
+    result = train_case(spec, train, selection, order, args.output, device, interval=args.interval,
+                        config_path=args.config, checkpoint_mode=args.checkpoint_mode)
     manifest = {"schema": "standard_simvp_v2_gsta_run_v1", "status": "ok", "dataset": args.dataset,
                 "window": args.window, "seed": args.seed, "updates": args.updates, "device": args.device,
                 "config_sha256": config_sha256, "data_bundle_sha256": file_hash(args.data_root / "manifest.json"),
