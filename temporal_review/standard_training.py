@@ -167,7 +167,11 @@ def train_case(spec: StandardSpec, train, selection, order: list[int], folder: P
     torch.manual_seed(spec.seed)
     model = StandardPredictor(spec).to(device).train()
     optimizer = _optim(model)
-    need(all(parameter.device == device for parameter in model.parameters()), "model placement")
+    need(all(
+        parameter.device.type == device.type
+        and (device.index is None or parameter.device.index == device.index)
+        for parameter in model.parameters()
+    ), "model placement")
     _check_optim(model, optimizer, 0)
     binding = {
         "spec": asdict(spec),
