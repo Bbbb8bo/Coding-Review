@@ -1,0 +1,11 @@
+SimVPv2 source provenance
+
+Repository: https://github.com/chengtan9907/SimVPv2
+Commit: eecf8a3078f0a178dbc7b28723da20f94ce36985
+License: Apache License 2.0
+
+The local adapter in temporal_review/simvp_v2_gsta.py follows the official
+Encoder, Decoder, gSTA spatial attention, and MetaBlock structure. It is a
+local implementation used to make the input-length change explicit and to
+avoid importing the repository's training framework into the frozen review
+repository. The original LICENSE text is retained in SIMVPv2-LICENSE.

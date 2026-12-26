@@ -1,0 +1,22 @@
+{
+  "protocol_id": "G5-standard-replication-v1",
+  "family": "simvp_v2_gsta_adapter_v1",
+  "source_repository": "https://github.com/chengtan9907/SimVPv2",
+  "source_commit": "eecf8a3078f0a178dbc7b28723da20f94ce36985",
+  "datasets": ["KTH", "MovingMNIST"],
+  "windows": [2, 10],
+  "seeds": [2024, 2025, 2026],
+  "horizon": 10,
+  "updates": 3000,
+  "checkpoint_interval": 150,
+  "batch_size": 8,
+  "optimizer": "AdamW",
+  "learning_rate": 0.001,
+  "weight_decay": 0.01,
+  "loss": "binary_cross_entropy_with_logits",
+  "selection_scope": "train-select-1 select only",
+  "evaluation_scope": "train and select only until independent evaluation is explicitly authorized",
+  "interventions": ["shuffle_prefix_5", "clean_prefix", "direct_refit"],
+  "controls": ["copy_last_frame", "horn_schunck_optical_flow"],
+  "fairness_note": "The official SimVPv2 spatial and gSTA blocks are retained. Input length is explicit in the temporal and skip projections because the fixed task predicts ten frames from either two or ten observed frames. Parameter counts are reported for each window and are not assumed equal."
+}
