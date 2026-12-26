@@ -3,7 +3,12 @@ set -euo pipefail
 
 # Run the frozen twelve-case G5 matrix in a fixed order. The caller should wrap
 # this script in the approved global timeout. A failed case stops the matrix.
-PACKAGE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "$SCRIPT_DIR/G5-4090D-01.py" ]]; then
+  PACKAGE_ROOT="$SCRIPT_DIR"
+else
+  PACKAGE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+fi
 DATA_ROOT="${1:-$PACKAGE_ROOT/../data/derived/public-v2/train-select-1}"
 RUN_ROOT="${2:-$PACKAGE_ROOT/../runs}"
 PYTHON_BIN="${PYTHON_BIN:-python}"
