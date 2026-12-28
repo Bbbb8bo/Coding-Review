@@ -68,7 +68,7 @@ def _bounce_axis(start: int, velocity: int, speed: int) -> tuple[int, ...]:
             if next_position < 0:
                 next_position = -next_position
                 signed_velocity = abs(signed_velocity)
-            elif next_position > MAX_ANCHOR:
+            elif next_position > MAX_UNITS:
                 next_position = 2 * MAX_UNITS - next_position
                 signed_velocity = -abs(signed_velocity)
         position = next_position
