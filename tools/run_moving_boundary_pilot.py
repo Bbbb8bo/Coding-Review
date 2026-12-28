@@ -122,7 +122,7 @@ def unit_mean(values: np.ndarray, rows: list[dict]) -> float:
 def copy_mse(rows: list[dict], pixels: np.ndarray) -> float:
     target = pixels[:, 10:20]
     copied = np.repeat(pixels[:, 9:10], 10, axis=1)
-    values = (copied - target).astype(np.float64).square().mean((1, 2, 3, 4))
+    values = np.square(copied - target, dtype=np.float64).mean((1, 2, 3, 4))
     return unit_mean(values, rows)
 
 
