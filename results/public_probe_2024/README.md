@@ -78,3 +78,10 @@ results cannot establish policy performance on independent clips.
 The logs reproduce the statistics without redistributing video, sample
 identifiers or weights. Recreating predictions requires the original
 inputs and fitted weights.
+## Fixed five-slot choice audit
+
+`tools/analyze_g5_five_shuffle_stability.py` recomputes the locked 5% choice
+for each of the five recorded shuffle slots. The output
+`five_shuffle_choice_stability.csv` is a deterministic audit of existing
+records for seeds 2024, 2025 and 2026. It does not draw fresh permutations
+and does not replace a fresh-permutation stability experiment.
