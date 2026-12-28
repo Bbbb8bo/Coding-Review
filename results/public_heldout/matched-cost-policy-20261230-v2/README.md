@@ -34,6 +34,11 @@ The reported regret is point regret against the per-unit oracle minimum of the
 two 3000-update clean predictors. Bootstrap intervals resample independent
 units with seed 731 and 2,000 draws.
 
+`matched-cost-summary.csv` reports the arithmetic mean of the six group-level
+point estimates and interval endpoints. Those summary endpoints are a compact
+descriptive aggregation, not a pooled confidence interval over datasets or
+seeds.
+
 This is an offline diagnostic and does not establish a fresh model or a new
 test-set result. A subsequent GPU run is required if the paper claims an
 empirical uncertainty-triggered refit with measured training time.
