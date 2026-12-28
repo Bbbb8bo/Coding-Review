@@ -235,6 +235,12 @@ def evaluate(args: argparse.Namespace) -> None:
                     chosen = clean_by_window[window]
                     chosen_window = np.full(len(roster), window, dtype=np.int64)
                     oracle = np.minimum(clean_by_window[2], clean_by_window[10])
+                if policy == "clean_150":
+                    policy_short = clean_by_150[2]
+                    policy_long = clean_by_150[10]
+                else:
+                    policy_short = clean_by_window[2]
+                    policy_long = clean_by_window[10]
                 if policy == "oracle":
                     chosen_step = [int(short_best["step"]), int(long_best["step"])]
                     chosen_step_value = "oracle"
@@ -244,6 +250,7 @@ def evaluate(args: argparse.Namespace) -> None:
                     sample_rows.append({"dataset": dataset, "seed": seed, "policy": policy, "sample_id": row["id"], "unit": row["unit"],
                                         "chosen_window": int(chosen_window[i]), "chosen_step": chosen_step_value,
                                         "short_mse": float(clean_by_window[2][i]), "long_mse": float(clean_by_window[10][i]),
+                                        "short_policy_mse": float(policy_short[i]), "long_policy_mse": float(policy_long[i]),
                                         "copy_mse": float(copy_mse[i]), "oracle_mse": float(oracle[i]),
                                         "chosen_mse": float(chosen[i]), "regret": float(chosen[i] - oracle[i])})
                 unit_values: dict[str, list[float]] = defaultdict(list)
@@ -292,17 +299,30 @@ def evaluate(args: argparse.Namespace) -> None:
         boot_rows.append({"dataset": dataset, "policy": policy, "seed_count": len(values), "mean_seed_regret": mean,
                           "seed_bootstrap_lo": lo, "seed_bootstrap_hi": hi})
     write_csv("seed_bootstrap.csv", boot_rows)
-    provenance = {"schema": "g5_standard_heldout_v1", "status": "ok", "assess_only": True,
+    provenance = {"schema": "g5_standard_heldout_v2", "status": "ok", "assess_only": True,
                   "data_root": str(Path(args.data_root).resolve()), "assess_root": str(Path(args.assess).resolve()),
                   "case_manifest": str(Path(args.case_manifest).resolve()), "device": str(device),
                   "assess_binding": str(binding_path.resolve()), "assess_binding_sha256": file_hash(binding_path),
                   "seeds": list(SEEDS), "windows": list(WINDOWS), "updates": 3000,
                   "shuffle_rule": "g5-standard-shuffle-v1; 5 distinct non-identity permutations of prefix frames 0..7; threshold 5% of select copy MSE",
-                  "parameter_counts": {f"{dataset}/2": int(by_key[(dataset, 2024, 2)].get("parameters", 0)) for dataset in ("KTH", "MovingMNIST")},
+                  "sample_metric_semantics": {
+                      "short_mse": "full-best checkpoint MSE, retained for compatibility",
+                      "long_mse": "full-best checkpoint MSE, retained for compatibility",
+                      "short_policy_mse": "MSE for the policy's candidate short-window checkpoint",
+                      "long_policy_mse": "MSE for the policy's candidate long-window checkpoint"
+                  },
+                  "parameter_counts": {
+                      f"{dataset}/{window}": int(by_key[(dataset, 2024, window)].get("parameters", 0))
+                      for dataset in ("KTH", "MovingMNIST") for window in WINDOWS
+                  },
                   "elapsed_s": time.perf_counter() - start,
-                  "input_hashes": {str(path.name): file_hash(path) for path in [
+                  "input_file_sha256": {str(path.name): file_hash(path) for path in [
                       *[(_load_assess_array(Path(args.assess), f"{dataset}-{role}")[1]) for dataset in ("KTH", "MovingMNIST") for role in ("x", "y")],
-                      Path(args.assess) / "KTH-roster.json", Path(args.assess) / "MovingMNIST-roster.json"]}}
+                      Path(args.assess) / "KTH-roster.json", Path(args.assess) / "MovingMNIST-roster.json"]},
+                  "input_canonical_sha256": {
+                      f"{dataset}-{role}": _array_hash(_load_assess_array(Path(args.assess), f"{dataset}-{role}")[0])
+                      for dataset in ("KTH", "MovingMNIST") for role in ("x", "y")
+                  }}
     (output / "provenance.json").write_text(json.dumps(provenance, ensure_ascii=True, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"status": "ok", "sample_rows": len(sample_rows), "policy_rows": len(policy_rows), "output": str(output), "elapsed_s": provenance["elapsed_s"]}, sort_keys=True))
 
