@@ -20,3 +20,4 @@ The original formal KTH checkpoints are absent from the local and active
 AutoDL workspaces. Fresh permutation stability therefore remains open. The
 fallback is a targeted KTH ConvLSTM retraining labeled as a new replication.
 Moving MNIST boundary-by-speed remains a separate diagnostic follow-up.
+
