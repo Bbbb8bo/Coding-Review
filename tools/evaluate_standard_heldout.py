@@ -207,20 +207,22 @@ def evaluate(args: argparse.Namespace) -> None:
             copy_mse = ((np.repeat(histories[:, 9:10], 10, axis=1).astype(np.float64) - targets.astype(np.float64)) ** 2).mean(axis=(1, 2, 3, 4))
             for policy, (window, step) in policies.items():
                 if policy == "oracle":
-                    chosen = np.minimum(clean_by_window[2], clean_by_window[10])
+                    oracle = np.minimum(clean_by_window[2], clean_by_window[10])
+                    chosen = oracle
                     chosen_window = np.where(clean_by_window[10] < clean_by_window[2], 10, 2)
                 elif policy == "clean_150":
                     chosen_window = np.full(len(roster), window, dtype=np.int64)
                     chosen = clean_by_150[window]
+                    oracle = np.minimum(clean_by_150[2], clean_by_150[10])
                 else:
                     chosen = clean_by_window[window]
                     chosen_window = np.full(len(roster), window, dtype=np.int64)
+                    oracle = np.minimum(clean_by_window[2], clean_by_window[10])
                 if policy == "oracle":
                     chosen_step = [int(short_best["step"]), int(long_best["step"])]
                     chosen_step_value = "oracle"
                 else:
                     chosen_step_value = str(step)
-                oracle = np.minimum(clean_by_window[2], clean_by_window[10])
                 for i, row in enumerate(roster):
                     sample_rows.append({"dataset": dataset, "seed": seed, "policy": policy, "sample_id": row["id"], "unit": row["unit"],
                                         "chosen_window": int(chosen_window[i]), "chosen_step": chosen_step_value,
