@@ -111,6 +111,14 @@ def _load_assess_array(root: Path, name: str) -> tuple[np.ndarray, Path]:
     return np.load(raw, mmap_mode="r", allow_pickle=False), raw
 
 
+def _array_hash(array: np.ndarray) -> str:
+    view = np.ascontiguousarray(array, dtype="<f4").view(np.uint8).reshape(-1)
+    digest = hashlib.sha256()
+    for start in range(0, len(view), 8 * 1024 * 1024):
+        digest.update(view[start:start + 8 * 1024 * 1024])
+    return digest.hexdigest()
+
+
 def _select_signal(dataset: str, rows: list[dict], frames: np.ndarray, long_model: StandardPredictor,
                    device: torch.device) -> dict:
     history = np.ascontiguousarray(frames[:, :10], dtype=np.float32)
@@ -152,6 +160,9 @@ def evaluate(args: argparse.Namespace) -> None:
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("cuda unavailable")
     manifest = json.loads(Path(args.case_manifest).read_text(encoding="utf-8"))
+    binding_path = PACKAGE_ROOT / "assess-binding.json"
+    binding = json.loads(binding_path.read_text(encoding="utf-8"))
+    need(binding.get("schema") == "f2b-assess-binding-v1", "assess binding schema")
     cases = manifest["cases"]
     need(len(cases) == 12, "case count")
     by_key = {(c["dataset"], int(c["seed"]), int(c["window"])): c for c in cases}
@@ -169,6 +180,12 @@ def evaluate(args: argparse.Namespace) -> None:
         need(x.shape == y.shape and x.shape[0] == len(roster) and x.shape[1:] == (10, 1, 64, 64), f"assess shape {dataset}")
         need(x.dtype == np.dtype("float32") and y.dtype == np.dtype("float32"), f"assess dtype {dataset}")
         need(float(x.min()) >= 0 and float(x.max()) <= 1 and float(y.min()) >= 0 and float(y.max()) <= 1, f"assess range {dataset}")
+        for role, array in (("x", x), ("y", y)):
+            expected = binding["files"][f"{dataset}-{role}"]
+            need(list(array.shape) == expected["shape"] and str(array.dtype) == expected["dtype"], f"assess binding shape {dataset}-{role}")
+            need(_array_hash(array) == expected["canonical_sha256"], f"assess binding pixels {dataset}-{role}")
+        roster_expected = binding["files"][f"{dataset}-roster.json"]
+        need(file_hash(roster_path) == roster_expected["sha256"] and roster_path.stat().st_size == roster_expected["bytes"], f"assess binding roster {dataset}")
         train_rows, train_frames = block(Path(args.data_root), dataset, "train")
         select_rows, select_frames = block(Path(args.data_root), dataset, "select")
         for seed in SEEDS:
@@ -278,6 +295,7 @@ def evaluate(args: argparse.Namespace) -> None:
     provenance = {"schema": "g5_standard_heldout_v1", "status": "ok", "assess_only": True,
                   "data_root": str(Path(args.data_root).resolve()), "assess_root": str(Path(args.assess).resolve()),
                   "case_manifest": str(Path(args.case_manifest).resolve()), "device": str(device),
+                  "assess_binding": str(binding_path.resolve()), "assess_binding_sha256": file_hash(binding_path),
                   "seeds": list(SEEDS), "windows": list(WINDOWS), "updates": 3000,
                   "shuffle_rule": "g5-standard-shuffle-v1; 5 distinct non-identity permutations of prefix frames 0..7; threshold 5% of select copy MSE",
                   "parameter_counts": {f"{dataset}/2": int(by_key[(dataset, 2024, 2)].get("parameters", 0)) for dataset in ("KTH", "MovingMNIST")},
