@@ -1,0 +1,25 @@
+{
+  "abstain_basis": "margin_proxy",
+  "abstain_rule": "abs(S/C - 0.05) <= 0.01",
+  "bootstrap_reps": 2000,
+  "bootstrap_seed": 731,
+  "cost_limitation": "150-update fit time measured as ready_s minus selection-scoring time in six GPU runs. Inference bounds were imported from the archived v2 policy CSV, which is preserved separately.",
+  "cost_status": "measured_fit_plus_archived_inference_bounds",
+  "fit_times_sha256": "ed6c2577e01185e295015b35703b40b59a065de78c2d8ecc54ee5461b61d9ea1",
+  "inference_source": "matched-cost-policy-20261230-v2/matched-cost-policy.csv",
+  "inference_source_sha256": "6e99a04a9204169b0cbf879144d1d52ae3e9717fc1af6354dfc4607bc56771c3",
+  "input_dir": "D:\\coding review\\management\\acceptance\\G5-standard-replication\\correct-standard-output3",
+  "input_sha256": {
+    "policy_summary.csv": "1ced5c83e5bbf6e4bb2994ddb4478676c46005c1a1b4162dd8823ef34a69fb61",
+    "sample_metrics.csv": "957cc22e02bd794bb2a303f280f385139f2d18546041eb6ab77f67b3723eabe8",
+    "selection_signals.csv": "263ab89bdcbb5f958d15cfd4db83275d3c83d410796487182f12cc75cf606f06"
+  },
+  "policies": [
+    "locked-5-shuffle",
+    "shuffle-abstain",
+    "clean-150"
+  ],
+  "schema": "matched_cost_policy_replay_v1",
+  "status": "ok",
+  "timing_sha256": null
+}
