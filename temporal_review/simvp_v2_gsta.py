@@ -29,6 +29,7 @@ class SimVPConfig:
     dataset: str
     input_length: int
     output_length: int = HORIZON
+    hid_t_override: int | None = None
 
     def __post_init__(self) -> None:
         if self.dataset not in {"KTH", "MovingMNIST"}:
@@ -37,11 +38,13 @@ class SimVPConfig:
             raise ValueError("input_length")
         if type(self.output_length) is not int or self.output_length != HORIZON:
             raise ValueError("output_length")
+        if self.hid_t_override is not None and (type(self.hid_t_override) is not int or self.hid_t_override <= 0):
+            raise ValueError("hid_t_override")
 
     @property
     def model(self) -> dict[str, Any]:
         if self.dataset == "KTH":
-            return {
+            params = {
                 "hid_S": 64,
                 "hid_T": 256,
                 "N_S": 2,
@@ -50,15 +53,19 @@ class SimVPConfig:
                 "spatio_kernel_enc": 3,
                 "spatio_kernel_dec": 3,
             }
-        return {
-            "hid_S": 64,
-            "hid_T": 512,
-            "N_S": 4,
-            "N_T": 8,
-            "drop_path": 0.0,
-            "spatio_kernel_enc": 3,
-            "spatio_kernel_dec": 3,
-        }
+        else:
+            params = {
+                "hid_S": 64,
+                "hid_T": 512,
+                "N_S": 4,
+                "N_T": 8,
+                "drop_path": 0.0,
+                "spatio_kernel_enc": 3,
+                "spatio_kernel_dec": 3,
+            }
+        if self.hid_t_override is not None:
+            params["hid_T"] = self.hid_t_override
+        return params
 
 
 class DropPath(nn.Module):

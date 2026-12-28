@@ -25,7 +25,7 @@ import torch
 PACKAGE_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PACKAGE_ROOT / "repo"))
 
-from temporal_review.standard_training import StandardPredictor, StandardSpec, FAMILY
+from temporal_review.standard_training import StandardPredictor, StandardSpec, FAMILY, CAPACITY_FAMILY
 from temporal_review.public_loader import block, file_hash
 
 
@@ -92,8 +92,11 @@ def _load_case(case: dict, device: torch.device) -> tuple[StandardPredictor, dic
     rec = next(item for item in run["result"]["ready"] if int(item["step"]) == step)
     checkpoint = run_dir / f"{step:04d}.pt"
     need(file_hash(checkpoint) == rec["checkpoint_sha256"] == run["files"][checkpoint.name], f"checkpoint hash {checkpoint}")
-    spec = StandardSpec(FAMILY, int(case["window"]), int(case["seed"]), case["dataset"],
-                       run["split_manifest_sha256"], run["config_sha256"])
+    family = case.get("family", FAMILY)
+    need(family in (FAMILY, CAPACITY_FAMILY), "case family")
+    spec = StandardSpec(family, int(case["window"]), int(case["seed"]), case["dataset"],
+                       run["split_manifest_sha256"], run["config_sha256"],
+                       case.get("hid_t_override"))
     model = StandardPredictor(spec)
     payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
     model.load_state_dict(payload["model"], strict=True)

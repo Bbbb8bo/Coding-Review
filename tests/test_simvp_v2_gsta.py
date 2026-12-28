@@ -30,6 +30,18 @@ class TestSimVPv2GSTA(unittest.TestCase):
             self.assertEqual(tuple(output.shape), (1, 10, 1, 64, 64))
             self.assertTrue(torch.isfinite(output).all())
 
+    def test_capacity_override_is_bound_and_preserves_shape(self):
+        for dataset, window, hid_t in (("KTH", 2, 280), ("KTH", 10, 64),
+                                       ("MovingMNIST", 2, 512), ("MovingMNIST", 10, 448)):
+            config = SimVPConfig(dataset, window, hid_t_override=hid_t)
+            model = SimVPV2GSTA(config).eval()
+            manifest = architecture_manifest(config)
+            self.assertEqual(manifest["model"]["hid_T"], hid_t)
+            self.assertEqual(manifest["parameter_count"], parameter_count(model))
+            with torch.no_grad():
+                output = model(torch.rand(1, window, 1, 64, 64))
+            self.assertEqual(tuple(output.shape), (1, 10, 1, 64, 64))
+
     def test_one_update_is_finite_and_changes_weights(self):
         torch.set_num_threads(1)
         spec = StandardSpec("simvp_v2_gsta_adapter_v1", 2, 2024, "KTH", "a" * 64, "b" * 64)

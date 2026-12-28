@@ -30,6 +30,7 @@ from .simvp_v2_gsta import SimVPConfig, SimVPV2GSTA, architecture_manifest
 
 
 FAMILY = "simvp_v2_gsta_adapter_v1"
+CAPACITY_FAMILY = "simvp_v2_gsta_capacity_match_v1"
 INTERVAL = 150
 BATCH_SIZE = 8
 
@@ -42,14 +43,16 @@ class StandardSpec:
     dataset: str
     manifest_sha256: str
     config_sha256: str
+    hid_t_override: int | None = None
 
     def __post_init__(self) -> None:
-        need(self.family == FAMILY, "family")
+        need(self.family in (FAMILY, CAPACITY_FAMILY), "family")
         need(type(self.window) is int and self.window in (2, 10), "window")
         need(type(self.seed) is int and self.seed in (2024, 2025, 2026), "seed")
         need(self.dataset in ("KTH", "MovingMNIST"), "dataset")
         for value in (self.manifest_sha256, self.config_sha256):
             need(isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value), "fingerprint")
+        need(self.hid_t_override is None or (type(self.hid_t_override) is int and self.hid_t_override > 0), "hid_t_override")
 
 
 class StandardPredictor(nn.Module):
@@ -58,7 +61,7 @@ class StandardPredictor(nn.Module):
     def __init__(self, spec: StandardSpec) -> None:
         super().__init__()
         self.spec = spec
-        self.net = SimVPV2GSTA(SimVPConfig(spec.dataset, spec.window))
+        self.net = SimVPV2GSTA(SimVPConfig(spec.dataset, spec.window, hid_t_override=spec.hid_t_override))
 
     def forward_with_logits(self, history: torch.Tensor):
         logits = self.net(history)
@@ -258,6 +261,7 @@ def train_case(spec: StandardSpec, train, selection, order: list[int], folder: P
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, required=True)
+    parser.add_argument("--family", choices=(FAMILY, CAPACITY_FAMILY), default=FAMILY)
     parser.add_argument("--dataset", choices=("KTH", "MovingMNIST"), required=True)
     parser.add_argument("--window", type=int, choices=(2, 10), required=True)
     parser.add_argument("--seed", type=int, choices=(2024, 2025, 2026), required=True)
@@ -265,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--interval", type=int, default=INTERVAL)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--checkpoint-mode", choices=("full", "compact"), default="full")
+    parser.add_argument("--hid-t-override", type=int, default=None)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--config", type=Path, default=Path(__file__).resolve().parents[1] / "configs" / "standard_replication_v1.json")
     args = parser.parse_args(argv)
@@ -272,12 +277,13 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("updates must be a positive multiple of interval and at most 3000")
     config_bytes = args.config.read_bytes()
     config = json.loads(config_bytes)
-    need(config["protocol_id"] == "G5-standard-replication-v1" and config["family"] == FAMILY, "config")
+    need(config["protocol_id"] in ("G5-standard-replication-v1", "G5-capacity-match-v1") and config["family"] == args.family, "config")
     config_sha256 = hashlib.sha256(config_bytes).hexdigest()
     train = block(args.data_root, args.dataset, "train")
     selection = block(args.data_root, args.dataset, "select")
     meta = json.loads((args.data_root / "manifest.json").read_bytes())
-    spec = StandardSpec(FAMILY, args.window, args.seed, args.dataset, meta["role_manifest"], config_sha256)
+    spec = StandardSpec(args.family, args.window, args.seed, args.dataset, meta["role_manifest"], config_sha256,
+                        args.hid_t_override)
     order = training_order(args.dataset, args.seed)[:args.updates * BATCH_SIZE]
     validate_order(args.dataset, args.seed, order + training_order(args.dataset, args.seed)[args.updates * BATCH_SIZE:])
     device = torch.device(args.device)
@@ -289,7 +295,8 @@ def main(argv: list[str] | None = None) -> int:
                 "window": args.window, "seed": args.seed, "updates": args.updates, "device": args.device,
                 "config_sha256": config_sha256, "data_bundle_sha256": file_hash(args.data_root / "manifest.json"),
                 "split_manifest_sha256": meta["role_manifest"],
-                "model": architecture_manifest(SimVPConfig(args.dataset, args.window)),
+                "model": architecture_manifest(SimVPConfig(args.dataset, args.window,
+                                                            hid_t_override=args.hid_t_override)),
                 "result": result, "files": {path.name: file_hash(path) for path in args.output.iterdir() if path.is_file()}}
     _write_json(args.output / "run.json", manifest)
     print(json.dumps({"status": "ok", "dataset": args.dataset, "window": args.window, "seed": args.seed,

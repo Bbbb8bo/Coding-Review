@@ -1,0 +1,131 @@
+{
+  "schema": "g5_capacity_match_v1",
+  "base_protocol": "G5-standard-replication-v1",
+  "family": "simvp_v2_gsta_capacity_match_v1",
+  "datasets": [
+    "KTH",
+    "MovingMNIST"
+  ],
+  "windows": [
+    2,
+    10
+  ],
+  "seeds": [
+    2024,
+    2025,
+    2026
+  ],
+  "updates": 3000,
+  "checkpoint_interval": 150,
+  "batch_size": 8,
+  "optimizer": "AdamW",
+  "learning_rate": 0.001,
+  "weight_decay": 0.01,
+  "width_grid": {
+    "KTH": [
+      64,
+      72,
+      80,
+      88,
+      96,
+      104,
+      112,
+      120,
+      128,
+      136,
+      144,
+      152,
+      160,
+      168,
+      176,
+      184,
+      192,
+      200,
+      208,
+      216,
+      224,
+      232,
+      240,
+      248,
+      256,
+      264,
+      272,
+      280,
+      288,
+      296,
+      304,
+      312,
+      320
+    ],
+    "MovingMNIST": [
+      256,
+      264,
+      272,
+      280,
+      288,
+      296,
+      304,
+      312,
+      320,
+      328,
+      336,
+      344,
+      352,
+      360,
+      368,
+      376,
+      384,
+      392,
+      400,
+      408,
+      416,
+      424,
+      432,
+      440,
+      448,
+      456,
+      464,
+      472,
+      480,
+      488,
+      496,
+      504,
+      512
+    ]
+  },
+  "profiles": {
+    "KTH": {
+      "target_parameters": 9075009,
+      "2": {
+        "hid_t_override": 280,
+        "parameters": 8895073
+      },
+      "10": {
+        "hid_t_override": 64,
+        "parameters": 9075009
+      }
+    },
+    "MovingMNIST": {
+      "target_parameters": 38231873,
+      "2": {
+        "hid_t_override": 512,
+        "parameters": 38456065
+      },
+      "10": {
+        "hid_t_override": 448,
+        "parameters": 38007681
+      }
+    }
+  },
+  "matching_rule": "choose the declared grid pair minimizing absolute parameter-count difference; freeze before training and never tune on assess",
+  "fairness_scope": "approximately matched parameter count only; not matched FLOPs, wall-clock time, memory traffic or optimization trajectory",
+  "stop_conditions": [
+    "parameter mismatch > 0.05",
+    "binding mismatch",
+    "nonfinite loss",
+    "OOM",
+    "disk error",
+    "output contamination"
+  ],
+  "protocol_id": "G5-capacity-match-v1"
+}
