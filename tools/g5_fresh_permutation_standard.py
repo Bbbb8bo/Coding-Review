@@ -14,7 +14,6 @@ import csv
 import hashlib
 import json
 import os
-import random
 import sys
 from pathlib import Path
 
@@ -34,7 +33,7 @@ DRAW_COUNT = 20
 PERMUTATIONS_PER_DRAW = 5
 PERMUTATION_SEED = 20261229
 THRESHOLD = 0.05
-BATCH_SIZE = 64
+BATCH_SIZE = 32
 PROTOCOL = "g5-standard-gsta-fresh-permutation-v1"
 
 
@@ -43,18 +42,30 @@ def require(condition: bool, field: str) -> None:
         raise ValueError(field)
 
 
-def draw_permutations() -> list[list[list[int]]]:
-    rng = np.random.default_rng(PERMUTATION_SEED)
+def _json_seed(dataset: str, row: dict, draw: int, repeat: int) -> int:
+    payload = {"rule": PROTOCOL, "base_seed": PERMUTATION_SEED,
+               "dataset": dataset, "split": "select", "unit": row["unit"],
+               "sample_id": row["sample_id"], "origin": int(row["origin"]),
+               "draw": draw, "repeat": repeat}
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                     separators=(",", ":")).encode()
+    return int.from_bytes(hashlib.sha256(raw).digest()[:8], "big")
+
+
+def draw_permutations(dataset: str, rows: list[dict], draw: int) -> np.ndarray:
+    out = np.empty((len(rows), PERMUTATIONS_PER_DRAW, 8), dtype=np.int64)
     identity = tuple(range(8))
-    output: list[list[list[int]]] = []
-    for _ in range(DRAW_COUNT):
-        selected: set[tuple[int, ...]] = set()
-        while len(selected) < PERMUTATIONS_PER_DRAW:
-            candidate = tuple(int(x) for x in rng.permutation(8))
-            if candidate != identity:
-                selected.add(candidate)
-        output.append([list(p) for p in sorted(selected)])
-    return output
+    for index, row in enumerate(rows):
+        used: set[tuple[int, ...]] = set()
+        for repeat in range(1, PERMUTATIONS_PER_DRAW + 1):
+            rng = np.random.default_rng(_json_seed(dataset, row, draw, repeat))
+            while True:
+                candidate = tuple(int(x) for x in rng.permutation(8))
+                if candidate != identity and candidate not in used:
+                    used.add(candidate)
+                    out[index, repeat - 1] = np.asarray(candidate, dtype=np.int64)
+                    break
+    return out
 
 
 def unit_mean(values: np.ndarray, units: np.ndarray) -> float:
@@ -86,19 +97,22 @@ def score_clean(model: StandardPredictor, frames: np.ndarray, rows: list[dict], 
 
 
 @torch.no_grad()
-def score_draw(model: StandardPredictor, frames: np.ndarray, rows: list[dict], permutations: list[list[int]], device: torch.device) -> float:
+def score_draw(model: StandardPredictor, frames: np.ndarray, rows: list[dict], permutations: np.ndarray, device: torch.device) -> float:
     pieces: list[np.ndarray] = []
     for start in range(0, len(frames), BATCH_SIZE):
         data = np.asarray(frames[start:start + BATCH_SIZE], dtype=np.float32, order="C")
         names = [row["sample_id"] for row in rows[start:start + len(data)]]
         full = torch.from_numpy(data)
         _, x10, _, target = split_windows(full, names)
-        variants = [torch.cat((x10[:, :8][:, permutation], x10[:, 8:10]), dim=1) for permutation in permutations]
-        stacked = torch.cat(variants, dim=0).to(device)
-        prediction = model(stacked)
-        target_rep = target.to(device, dtype=torch.float64).repeat(len(permutations), 1, 1, 1, 1)
-        error = (prediction.double() - target_rep).square().mean((1, 2, 3, 4))
-        pieces.append(error.reshape(len(permutations), len(data)).T.cpu().numpy())
+        repeat_errors = []
+        for repeat in range(PERMUTATIONS_PER_DRAW):
+            order = torch.from_numpy(permutations[start:start + len(data), repeat])
+            variant = x10.clone()
+            variant[:, :8] = x10[torch.arange(len(data))[:, None], order]
+            prediction = model(variant.to(device))
+            error = (prediction.double() - target.to(device, dtype=torch.float64)).square().mean((1, 2, 3, 4))
+            repeat_errors.append(error.cpu().numpy())
+        pieces.append(np.stack(repeat_errors, axis=1))
     values = np.concatenate(pieces, axis=0).mean(axis=1)
     return unit_mean(values, np.asarray([row["unit"] for row in rows], dtype=object))
 
@@ -115,7 +129,7 @@ def _run_dir(runs_root: Path, dataset: str, seed: int) -> Path:
 
 
 def one_case(data_root: Path, runs_root: Path, dataset: str, seed: int,
-             draws: list[list[list[int]]], device: torch.device) -> tuple[list[dict[str, object]], dict[str, object]]:
+             device: torch.device) -> tuple[list[dict[str, object]], dict[str, object]]:
     run = _run_dir(runs_root, dataset, seed)
     binding = json.loads((run / "binding.json").read_text(encoding="utf-8"))
     spec = StandardSpec(**binding["spec"])
@@ -132,7 +146,8 @@ def one_case(data_root: Path, runs_root: Path, dataset: str, seed: int,
     require(rows and len(rows) == len(frames), "selection block")
     clean_mean, copy_mean = score_clean(model, frames, rows, device)
     output: list[dict[str, object]] = []
-    for draw_id, permutations in enumerate(draws):
+    for draw_id in range(DRAW_COUNT):
+        permutations = draw_permutations(dataset, rows, draw_id)
         shuffle_mean = score_draw(model, frames, rows, permutations, device)
         s_value = shuffle_mean - clean_mean
         output.append({
@@ -145,7 +160,7 @@ def one_case(data_root: Path, runs_root: Path, dataset: str, seed: int,
             "threshold": THRESHOLD * copy_mean,
             "S_over_copy": s_value / copy_mean,
             "choice": 10 if s_value > THRESHOLD * copy_mean else 2,
-            "permutations_sha256": hashlib.sha256(json.dumps(permutations, separators=(",", ":")).encode()).hexdigest(),
+            "permutations_sha256": hashlib.sha256(np.ascontiguousarray(permutations).tobytes()).hexdigest(),
             "checkpoint_sha256": file_hash(checkpoint),
             "model_sha256": payload["model_sha256"],
         })
@@ -167,12 +182,11 @@ def main() -> None:
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     device = torch.device(args.device)
-    draws = draw_permutations()
     rows: list[dict[str, object]] = []
     cases: list[dict[str, object]] = []
     for dataset in DATASETS:
         for seed in SEEDS:
-            part, case = one_case(args.data_root, args.runs_root, dataset, seed, draws, device)
+            part, case = one_case(args.data_root, args.runs_root, dataset, seed, device)
             rows.extend(part)
             cases.append(case)
     args.output.mkdir(parents=True, exist_ok=False)
