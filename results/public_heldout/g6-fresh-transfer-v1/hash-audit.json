@@ -1,0 +1,29 @@
+{
+  "author_files": {
+    "moving_jsonl_sha256": "6660b790c5f82eda4b2029460fe20679b4a59e0ad377060d7eabbc7557795e95"
+  },
+  "author_rows": 10000,
+  "count": 256,
+  "hash_scope": {
+    "b3_split_sha256": "9dd692552f7aef3b265092cafdf1b6825e076dd53913cbd1e69f714bb23dac4b",
+    "g4_assignments_sha256": "ccc82794d5908a8d1ac1fff3ad0deb926535d25cfefc22e673f926633aee9f4c",
+    "g6_jsonl_sha256": "bb4f92f4cf61088c8636efd23de7a6ad5139ec21d8d055ee2c7cbd95c1dc8b70",
+    "g6_npy_sha256": "08ed913cdbdb5cc4f854c25b4d77e2de4a7870792c64116f1a310abcbdacaf48"
+  },
+  "intersections": {
+    "author_future": 0,
+    "author_tail": 0,
+    "author_whole": 0,
+    "b3_future": 0,
+    "b3_tail": 0,
+    "b3_whole": 0,
+    "g4_whole": 0
+  },
+  "matched_ids": {
+    "author_future": [],
+    "author_tail": [],
+    "author_whole": []
+  },
+  "schema": "G6-fresh-digits-hash-audit-v1",
+  "status": "ok"
+}

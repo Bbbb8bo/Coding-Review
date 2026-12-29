@@ -1,0 +1,8 @@
+{
+  "schema": "G6-fresh-digits-overlap-v1",
+  "new_count": 256,
+  "old_author_count": 10000,
+  "new_whole_sha256_count": 256,
+  "overlap_with_author_tail_sha256": 0,
+  "overlap_values": []
+}

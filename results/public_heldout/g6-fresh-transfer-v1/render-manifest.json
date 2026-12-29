@@ -1,0 +1,17 @@
+{
+  "dtype": "float32",
+  "jsonl_sha256": "bb4f92f4cf61088c8636efd23de7a6ad5139ec21d8d055ee2c7cbd95c1dc8b70",
+  "npy_sha256": "08ed913cdbdb5cc4f854c25b4d77e2de4a7870792c64116f1a310abcbdacaf48",
+  "predicted": false,
+  "raw_root": "D:\\coding review\\data\\raw\\moving_mnist",
+  "rendered": true,
+  "schema": "G6-fresh-digits-roster-v1",
+  "shape": [
+    256,
+    20,
+    1,
+    64,
+    64
+  ],
+  "status": "ok"
+}
