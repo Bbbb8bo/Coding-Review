@@ -1,0 +1,26 @@
+\begin{table}[!htbp]
+\centering\small
+\caption{Selection sensitivity to training budget and checkpoint choice. Entries average $100G/E_2$ and $100D/E_2$ over three seeds using the short risk of each pair. At each update cap we also stop both runs at the earlier of their two recorded checkpoint availability times. For each budget use either the lowest clean selection risk (best) or the last eligible checkpoint (end). Each window is selected separately. The 96 comparisons use 79 distinct pairs. The last row isolates the KTH SimVP-Lite sign change within seed 2025.}
+\label{tab:budget}
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+& & & \multicolumn{2}{c}{Updates, best} & \multicolumn{2}{c}{Updates, end} & \multicolumn{2}{c}{Time, best} & \multicolumn{2}{c}{Time, end}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+Data & Model & Cap & $G$ & $D$ & $G$ & $D$ & $G$ & $D$ & $G$ & $D$\\
+\midrule
+KTH & ConvLSTM & 1500 & 9.66 & -5.24 & -1.19 & 6.56 & 8.67 & -4.73 & -1.00 & 5.40 \\
+KTH & ConvLSTM & 3000 & 13.87 & -8.42 & 15.14 & -9.42 & 10.72 & -5.32 & 12.94 & -8.55 \\
+\midrule
+KTH & SimVP-Lite & 1500 & 12.06 & -8.09 & 10.96 & -6.72 & 10.81 & -7.22 & 8.98 & -5.00 \\
+KTH & SimVP-Lite & 3000 & 10.25 & -6.67 & 11.82 & -8.30 & 7.18 & -3.27 & 7.84 & -4.00 \\
+\midrule
+MM & ConvLSTM & 1500 & 17.23 & 0.77 & 15.19 & 2.41 & 15.61 & 1.36 & 15.63 & 0.68 \\
+MM & ConvLSTM & 3000 & 24.38 & 6.45 & 24.54 & 6.21 & 21.81 & 6.20 & 20.81 & 9.38 \\
+\midrule
+MM & SimVP-Lite & 1500 & 19.27 & 23.05 & 20.00 & 21.96 & 18.25 & 22.22 & 19.35 & 20.58 \\
+MM & SimVP-Lite & 3000 & 20.38 & 32.03 & 24.14 & 28.93 & 20.38 & 32.03 & 26.30 & 23.41 \\
+\midrule
+KTH & Lite 2025 & 3000 & 6.81 & -2.87 & 6.81 & -2.87 & 1.59 & 1.70 & -0.09 & 4.64 \\
+\bottomrule
+\end{tabular}
+\end{table}

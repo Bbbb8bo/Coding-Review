@@ -1,0 +1,20 @@
+\begin{table*}[t]
+\centering\small
+\caption{New clips and matched velocities. Gain $G$ in MSE $\times10^3$ on the fresh roster (A) and the speed-eligible pairs at native (P1) and doubled (P2) speed. $\Delta$ averages $G_{\mathrm{P2}}-G_{\mathrm{P1}}$ within pairs. The SD summarizes the three seeds. The stability interval reweights groups, preserving all seeds and paired conditions. SimVP-Lite is primary and ConvLSTM descriptive.}
+\label{tab:speed}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Model & Quantity & 2024 & 2025 & 2026 & Mean & SD & 98.75\% interval \\
+\midrule
+SimVP-Lite & A & 4.265 & 4.338 & 4.700 & 4.434 & 0.233 & [4.006, 4.876] \\
+SimVP-Lite & P1 & 8.162 & 8.069 & 7.844 & 8.025 & 0.164 & [7.621, 8.450] \\
+SimVP-Lite & P2 & 3.657 & 3.988 & 4.291 & 3.978 & 0.317 & [3.562, 4.413] \\
+SimVP-Lite & $\Delta$ & -4.506 & -4.081 & -3.553 & -4.047 & 0.477 & [-4.507, -3.574] \\
+\midrule
+ConvLSTM & A & 5.279 & 6.159 & 6.296 & 5.911 & 0.552 & [5.462, 6.384] \\
+ConvLSTM & P1 & 9.283 & 9.618 & 10.134 & 9.679 & 0.429 & [9.250, 10.127] \\
+ConvLSTM & P2 & 4.932 & 5.845 & 5.834 & 5.537 & 0.524 & [5.100, 5.991] \\
+ConvLSTM & $\Delta$ & -4.352 & -3.773 & -4.300 & -4.142 & 0.320 & [-4.563, -3.722] \\
+\bottomrule
+\end{tabular}
+\end{table*}

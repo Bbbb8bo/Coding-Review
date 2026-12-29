@@ -1,0 +1,15 @@
+\begin{center}
+\scriptsize
+\textbf{Matched-cost replay.} Corrected public development roster; each row reports measured policy computation in seconds and mean unit-aware point regret over three seeds. This retrospective replay covers recorded fit and inference subroutines, not data decoding, model loading, warm-up, or export.
+\vspace{2pt}
+\begin{tabular}{llccc}
+\toprule
+Dataset & Policy & Long & Cost (s) & Regret \\
+\midrule
+KTH & 5-shuffle & 3/3 & 182.01 & 0.000170 \\
+KTH & clean$_{150}$ & 2/3 & 92.13 & 0.000079 \\
+Moving MNIST & 5-shuffle & 3/3 & 7.40 & 0.000102 \\
+Moving MNIST & clean$_{150}$ & 2/3 & 22.18 & 0.002677 \\
+\bottomrule
+\end{tabular}
+\end{center}

@@ -1,0 +1,30 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{Threshold-only reanalysis on the frozen UCF101 roster. The assessment objective is held fixed as the unpriced action-balanced MSE. The signal column gives the per-seed signal-to-copy ratio in seed order 2024/2025/2026. Actions use $L$ for ten frames and $S$ for two frames. Regret is the mean fixed-window point regret over the three seeds. This descriptive grid does not tune the threshold on assessment data.}
+\label{tab:g10-thresholds}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllcclc}
+\toprule
+Family & signal & threshold & signal$/C$ by seed & actions & mean selected MSE & mean regret \\
+\midrule
+original & shuffle & 0\%  & .01855/.02634/.02687 & L/L/L & .008453 & .000075 \\
+original & shuffle & 2\%  & .01855/.02634/.02687 & S/L/L & .008378 & 0 \\
+original & shuffle & 5\%  & .01855/.02634/.02687 & S/S/S & .008692 & .000314 \\
+original & shuffle & 10\% & .01855/.02634/.02687 & S/S/S & .008692 & .000314 \\
+original & clean & 0\%  & .15659/.41702/.20588 & L/L/L & .008453 & .000075 \\
+original & clean & 2\%  & .15659/.41702/.20588 & L/L/L & .008453 & .000075 \\
+original & clean & 5\%  & .15659/.41702/.20588 & L/L/L & .008453 & .000075 \\
+original & clean & 10\% & .15659/.41702/.20588 & L/L/L & .008453 & .000075 \\
+capacity & shuffle & 0\%  & .02106/.02670/.03028 & L/L/L & .008532 & .000029 \\
+capacity & shuffle & 2\%  & .02106/.02670/.03028 & L/L/L & .008532 & .000029 \\
+capacity & shuffle & 5\%  & .02106/.02670/.03028 & S/S/S & .008743 & .000240 \\
+capacity & shuffle & 10\% & .02106/.02670/.03028 & S/S/S & .008743 & .000240 \\
+capacity & clean & 0\%  & .24370/.22494/.31643 & L/L/L & .008532 & .000029 \\
+capacity & clean & 2\%  & .24370/.22494/.31643 & L/L/L & .008532 & .000029 \\
+capacity & clean & 5\%  & .24370/.22494/.31643 & L/L/L & .008532 & .000029 \\
+capacity & clean & 10\% & .24370/.22494/.31643 & L/L/L & .008532 & .000029 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

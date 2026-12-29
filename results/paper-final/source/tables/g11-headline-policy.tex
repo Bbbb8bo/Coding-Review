@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{Headline policy outcomes from frozen evidence. Actions are the selected input windows. Assessment winners are reported only for the tested fitted checkpoints. The UCF101 rows use one hash-separated 303-clip roster and are therefore conditional rather than independent replication results.}
+\label{tab:g11-headline-policy}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Dataset / setting & Screen & Selected action & Assessment winner & Interpretation \\
+\midrule
+KTH / SimVP-Lite & shuffle & short (3/3) & long & proxy misses a refit gain \\
+Moving MNIST / SimVP-Lite & shuffle & long (3/3) & short on the external test clips & transfer failure remains after clean selection \\
+Moving MNIST / SimVP-Lite & direct clean & long (3/3) & short on the external test clips & clean selection also transfers poorly \\
+UCF101 / original gSTA & shuffle & short (3/3) & short, long, long by seed & one-roster seed-sensitive boundary \\
+UCF101 / original gSTA & clean$_{150}$ & long (3/3) & short, long, long by seed & pilot is low fidelity and not wall-clock matched \\
+UCF101 / capacity matched & shuffle & short (3/3) & short, long, long by seed & parameter gap is controlled on the same roster \\
+UCF101 / capacity matched & clean$_{150}$ & long (3/3) & short, long, long by seed & no independent-cohort claim \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+

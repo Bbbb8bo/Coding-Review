@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Audit of the five pre-recorded shuffle slots on the KTH selection runs. The threshold is five percent of copy MSE. ConvLSTM is close to the threshold and changes choice across slots in seed 2025. These are fixed historical slots, so this table does not replace fresh permutation draws.}
+\label{tab:g5-fixed-five-shuffles}
+\scriptsize
+\begin{tabular}{lrrcc}
+\toprule
+Family & Seed & $S/C$ range & Long choices & Checkpoint steps \\
+\midrule
+ConvLSTM & 2024 & 5.059--5.434\% & 5/5 & $(3000,2550)$ \\
+ConvLSTM & 2025 & 4.820--5.336\% & 2/5 & $(2700,3000)$ \\
+ConvLSTM & 2026 & 5.344--5.790\% & 5/5 & $(2850,2850)$ \\
+SimVP-Lite & 2024 & 3.002--3.469\% & 0/5 & $(2850,3000)$ \\
+SimVP-Lite & 2025 & 2.997--3.546\% & 0/5 & $(3000,3000)$ \\
+SimVP-Lite & 2026 & 2.521--2.940\% & 0/5 & $(2700,3000)$ \\
+\bottomrule
+\end{tabular}
+\end{table}

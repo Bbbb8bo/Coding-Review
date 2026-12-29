@@ -1,0 +1,15 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{Protocol map for the final paper. Historical rows are retained for context. The final G11 result is the only prospective selection-to-assessment experiment in the main claim. A screening cap starts after the listed checkpoint is available; training and checkpoint production are separate costs.}
+\label{tab:g11-protocol-summary}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Experiment & Train cohort & Selection cohort & Assessment cohort & Checkpoint & Main role \\
+\midrule
+KTH / Moving MNIST & paired fits & same benchmark units & external or held-out units & final fits & proxy and transfer diagnosis \\
+Historical UCF101 & reused fits & frozen historical roster & frozen historical roster & 150/3000 & retrospective cost and threshold audit \\
+G11 final UCF101 & reused train cohort & 101 clips, decoder-eligible & disjoint 101 clips & 150/3000 & prospective policy transfer \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -1,0 +1,31 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{Threshold-only sensitivity on the frozen UCF101 assessment roster. The objective is the same unpriced action-balanced MSE for every row. Signal/C and actions list seeds 2024/2025/2026. MSE and point regret are shown in $10^{-3}$ units. The scan is descriptive and uses no assessment tuning.}
+\label{tab:g10-threshold-scan}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcclrr@{}}
+\toprule
+Family & Signal & Threshold & Signal/C & Actions (2024/25/26) & Selected MSE & Point regret \\
+\midrule
+Original & shuffle & 0\%  & .0185/.0263/.0269 & 10/10/10 & 8.4529 & .0752 \\
+Original & shuffle & 2\%  & .0185/.0263/.0269 & 2/10/10 & 8.3777 & .0000 \\
+Original & shuffle & 5\%  & .0185/.0263/.0269 & 2/2/2   & 8.6921 & .3143 \\
+Original & shuffle & 10\% & .0185/.0263/.0269 & 2/2/2   & 8.6921 & .3143 \\
+Original & clean   & 0\%  & .1566/.4170/.2059 & 10/10/10 & 8.4529 & .0752 \\
+Original & clean   & 2\%  & .1566/.4170/.2059 & 10/10/10 & 8.4529 & .0752 \\
+Original & clean   & 5\%  & .1566/.4170/.2059 & 10/10/10 & 8.4529 & .0752 \\
+Original & clean   & 10\% & .1566/.4170/.2059 & 10/10/10 & 8.4529 & .0752 \\
+\midrule
+Capacity matched & shuffle & 0\%  & .0211/.0267/.0303 & 10/10/10 & 8.5316 & .0286 \\
+Capacity matched & shuffle & 2\%  & .0211/.0267/.0303 & 10/10/10 & 8.5316 & .0286 \\
+Capacity matched & shuffle & 5\%  & .0211/.0267/.0303 & 2/2/2   & 8.7428 & .2398 \\
+Capacity matched & shuffle & 10\% & .0211/.0267/.0303 & 2/2/2   & 8.7428 & .2398 \\
+Capacity matched & clean   & 0\%  & .2437/.2249/.3164 & 10/10/10 & 8.5316 & .0286 \\
+Capacity matched & clean   & 2\%  & .2437/.2249/.3164 & 10/10/10 & 8.5316 & .0286 \\
+Capacity matched & clean   & 5\%  & .2437/.2249/.3164 & 10/10/10 & 8.5316 & .0286 \\
+Capacity matched & clean   & 10\% & .2437/.2249/.3164 & 10/10/10 & 8.5316 & .0286 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
