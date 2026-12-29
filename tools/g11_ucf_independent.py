@@ -91,12 +91,32 @@ def unit_mean(v,u):
 def bootstrap(values,seed):
     a=np.asarray(values,dtype=float); rng=np.random.default_rng(seed); draws=rng.integers(0,len(a),size=(BOOT,len(a))); means=a[draws].mean(1); return float(a.mean()),float(np.quantile(means,.025)),float(np.quantile(means,.975))
 
+def load_bound_checkpoint(g, folder, seed, window, config_sha, device, step):
+    """Load a capacity-matched checkpoint with legacy-manifest tolerance."""
+    import torch
+    folder = Path(folder)
+    run_path = folder / "run.json"
+    checkpoint_path = folder / f"checkpoint-{step:04d}.pt"
+    need(run_path.is_file() and checkpoint_path.is_file(), "checkpoint files")
+    run = json.loads(run_path.read_bytes())
+    need(run.get("schema") == "g9_ucf101_capacity_run_v1" and run.get("family") == g.CAPACITY_FAMILY, "run binding")
+    need(run.get("config_sha256") == config_sha and int(run.get("updates", -1)) == 3000, "run config binding")
+    expected = run.get("checkpoints", {}).get(str(step), {}).get("sha256")
+    need(isinstance(expected, str) and expected == sha_file(checkpoint_path), "checkpoint hash")
+    payload = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    need(payload.get("step") == step and payload.get("seed") == seed and payload.get("window") == window, "checkpoint identity")
+    need(payload.get("family") == g.CAPACITY_FAMILY, "checkpoint family")
+    model = g.make_model(seed, window, config_sha)
+    need(int(payload.get("parameters", -1)) == int(model.capacity()["total"]), "checkpoint parameter count")
+    model.load_state_dict(payload["model"], strict=True)
+    return model.to(device).eval()
+
 def model_paths(args,seed,window,step): return Path(args.runs_root)/f"seed{seed}-w{window}",step
 
 def select(args):
     g=g9_module(); rows,frames,meta=load_cache(args.select_cache,"selection"); config_sha=args.config_sha256 or sha_file(args.config); need(len(config_sha)==64,"config sha"); device=__import__('torch').device(args.device); units=[r["unit"] for r in rows]; result_rows=[]; decisions=[]; started=time.perf_counter()
     for seed in SEEDS:
-        screen_start=time.perf_counter(); short3000=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,3000); long3000=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,3000); short150=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,150); long150=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,150)
+        screen_start=time.perf_counter(); short3000=load_bound_checkpoint(g,Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,3000); long3000=load_bound_checkpoint(g,Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,3000); short150=load_bound_checkpoint(g,Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,150); long150=load_bound_checkpoint(g,Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,150)
         t=time.perf_counter(); e2=g.score(short3000,frames,2,device); e10=g.score(long3000,frames,10,device); clean_s=time.perf_counter()-t
         t=time.perf_counter(); p2=g.score(short150,frames,2,device); p10=g.score(long150,frames,10,device); pilot_s=time.perf_counter()-t
         # The five-shuffle score is deterministic and independent of assessment.
@@ -124,7 +144,7 @@ def select(args):
 def assess(args):
     g=g9_module(); rows,frames,meta=load_cache(args.assess_cache,"assessment"); freeze=json.loads(Path(args.freeze).read_bytes()); need(freeze.get("status")=="frozen" and freeze.get("assessment_opened") is False,"freeze status"); config_sha=freeze["config_sha256"]; device=__import__('torch').device(args.device); out=Path(args.output).resolve(); need(not out.exists(),"assess output exists"); out.mkdir(parents=True); all_rows=[]
     for seed in SEEDS:
-        short=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,3000); long=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,3000); e2=g.score(short,frames,2,device); e10=g.score(long,frames,10,device); filled=np.asarray(frames).copy(); filled[:,:8]=filled[:,8:9]; ef=g.score(long,filled,10,device); fill_signal=ef.mean(1)-e10.mean(1)
+        short=load_bound_checkpoint(g,Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,3000); long=load_bound_checkpoint(g,Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,3000); e2=g.score(short,frames,2,device); e10=g.score(long,frames,10,device); filled=np.asarray(frames).copy(); filled[:,:8]=filled[:,8:9]; ef=g.score(long,filled,10,device); fill_signal=ef.mean(1)-e10.mean(1)
         decision=next(d for d in freeze["decisions"] if d["seed"]==seed)
         choices={"always-short":2,"always-long":10,"prefix-fill":int(decision["prefix_fill_window"]),"shuffle":int(decision["shuffle_window"]),"clean-pilot-same-stage":int(decision["clean_pilot_window"])}
         motion=np.abs(np.diff(np.asarray(frames)[:,:10],axis=1)).mean(axis=(1,2,3,4)); lo,hi=freeze["motion_cutpoints"]; strata=np.where(motion<lo,"low",np.where(motion>=hi,"high","middle"))
