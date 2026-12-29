@@ -59,7 +59,8 @@ def train_order(size, seed):
     return out
 
 def make_model(seed, window, config_sha):
-    spec = StandardSpec(FAMILY, int(window), int(seed), "UCF101", "ucf101-cache-v1", config_sha)
+    bundle_sha = hashlib.sha256(b"g8-ucf101-cache-v1").hexdigest()
+    spec = StandardSpec(FAMILY, int(window), int(seed), "UCF101", bundle_sha, config_sha)
     return StandardPredictor(spec)
 
 def save_checkpoint(folder, model, step, seed, window, order_sha):
