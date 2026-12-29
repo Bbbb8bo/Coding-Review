@@ -7,10 +7,10 @@
   },
   "source": {
     "path": "G7-paper-v7-source.zip",
-    "sha256": "88fc2aebbc26005289b5750d570e3d1ce94afacc13647c55550fc312446e53b0",
-    "bytes": 372373
+    "sha256": "07fccb486389e800465eb67bf00537247eb3682d2ee130a6afb24b45e8b896a2",
+    "bytes": 414818
   },
-  "source_file_count": 92,
+  "source_file_count": 102,
   "pages": 21,
   "claims": "conditional diagnostic; no prospective untouched natural-video policy superiority claimed",
   "build": "Tectonic 0.17.0 local build; PNG-rendered pages inspected",
