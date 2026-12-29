@@ -5,9 +5,13 @@ lists, then freezes three non-representative clips from distinct groups per
 action. The decode command is the only operation that opens video members.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, json, re, time
+import argparse, csv, hashlib, json, re, sys, time
 from collections import defaultdict
 from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 UCF_RE = re.compile(r"UCF-101/([A-Za-z0-9]+)/v_[A-Za-z0-9]+_g([0-9]{2})_c([0-9]{2})\.avi")
 ARCHIVE_SHA256 = "ca8dfadb4c891cb11316f94d52b6b0ac2a11994e67a0cae227180cd160bd8e55"
