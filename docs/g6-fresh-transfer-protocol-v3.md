@@ -13,7 +13,7 @@ The standard forecaster is the corrected G5 formal matrix. For Moving MNIST, see
 ## Policies and cost accounting
 
 * `locked-5-shuffle` uses the 3000-step long model and five deterministic permutations of the first eight frames on the public select block. The action is frozen before fresh frames are opened. A 5% threshold is evaluated at zero margin and at a 5% deployment charge.
-* `clean-150-pilot` compares the 0150-step short and long models on the public select block. Its decision is frozen before fresh frames are opened.
+* `clean-150-pilot` compares the 0150-step short and long checkpoints on the public select block. Its decision is frozen before fresh frames are opened, then the selected window is scored on the fresh roster with its corresponding 3000-step checkpoint. The 0150 checkpoints are the registered pilot fits used for the matched-wall-clock accounting.
 * `always-long` always uses the 3000-step long model.
 
 The matched-update comparison charges the registered 150-update pilot plus inference. The matched-wall-clock comparison uses measured screen, pilot, and final-inference times. If the clean pilot is more than 5% slower than the shuffle screen for every registered candidate, the wall-clock candidate is marked infeasible and no replacement budget is chosen.
@@ -25,3 +25,4 @@ Report forecast-step MSE and unit-level bootstrap intervals. Aggregate fixed-win
 ## Stopping and rollback
 
 Any fingerprint mismatch, data overlap, missing checkpoint, or non-finite prediction stops the run. The contaminated KTH round2 output is retained only under the erratum and is excluded from all tables and decisions. If this fresh roster produces no useful separation, the manuscript reports the null result and retains the current negative-results framing.
+

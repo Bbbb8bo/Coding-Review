@@ -55,6 +55,13 @@ def load_model(run_dir, seed, window, step, device):
     model.load_state_dict(payload["model"],strict=True)
     model=model.to(device).eval()
     return model,run
+def checkpoint_ready_seconds(run_dir, step):
+    run=json.loads((run_dir/'run.json').read_bytes())
+    ready=run.get('result',{}).get('ready',[])
+    for record in ready:
+        if int(record.get('step',-1))==step:
+            return float(record['ready_s'])
+    raise ValueError(f'missing ready time {run_dir} {step}')
 
 def shuffle_seed(row, repeat):
     payload={"rule":"g6-standard-shuffle-v1","base_seed":2024,"dataset":"MovingMNIST","split":"select","group_id":row["unit"],"sample_id":row["sample_id"],"origin":int(row.get("origin",9)),"repeat":repeat}
@@ -82,7 +89,7 @@ def main():
  out=a.output.resolve();need(not out.exists(),"output exists");out.mkdir(parents=True)
  device=torch.device(a.device); need(device.type!='cuda' or torch.cuda.is_available(),"cuda unavailable")
  fresh_meta=json.loads((a.fresh_root/'render-manifest.json').read_bytes()); need(fresh_meta['status']=='ok',"fresh render status")
- audit=json.loads((a.fresh_root/'hash-audit.json').read_bytes()); need(audit['overlap']['author_whole']==0 and audit['overlap']['author_tail']==0 and audit['overlap']['author_future']==0,"fresh hash overlap")
+ audit=json.loads((a.fresh_root/'hash-audit.json').read_bytes()); need(audit['intersections']['author_whole']==0 and audit['intersections']['author_tail']==0 and audit['intersections']['author_future']==0,"fresh hash overlap")
  select_rows,select_pixels=block(a.data_root,'MovingMNIST','select'); select_pixels=np.asarray(select_pixels,dtype=np.float32)
  models={};
  for seed in SEEDS:
@@ -99,10 +106,14 @@ def main():
    vals.append(score(long,np.concatenate([variant,target],axis=1),10,device).mean(axis=1))
   shuffle_s=time.perf_counter()-t; sh=np.stack(vals,axis=1); copy=np.repeat(select_pixels[:,9:10],10,axis=1); copy_mse=((copy-target).astype(np.float64)**2).mean((1,2,3,4)); signal=aggregate(sh.mean(axis=1),units)-aggregate(clean,units); threshold=.05*aggregate(copy_mse,units)
   short150,_=load_model(a.runs_root/f'g5-standard-formal-MovingMNIST-seed{seed}-w2',seed,2,150,device)
+  long150,_=load_model(a.runs_root/f'g5-standard-formal-MovingMNIST-seed{seed}-w10',seed,10,150,device)
   t=time.perf_counter(); pilot_short=score(short150,select_pixels,2,device).mean(axis=1); pilot_s=time.perf_counter()-t
-  clean_window=2 if aggregate(pilot_short,units)<aggregate(clean,units) else 10
-  feasible=(pilot_s <= (shuffle_s+clean_s)*1.05)
-  decisions.append({"seed":seed,"shuffle_signal":signal,"shuffle_threshold_0":0.0,"shuffle_threshold_5pct":threshold,"shuffle_choose_window_0":10 if signal>0 else 2,"shuffle_choose_window_5pct":10 if signal>threshold else 2,"clean150_choose_window":clean_window,"shuffle_s":shuffle_s,"clean_s":clean_s,"pilot_s":pilot_s,"screen_s":shuffle_s+clean_s,"wall_clock_feasible":bool(feasible),"pilot_updates":150})
+  t=time.perf_counter(); pilot_long=score(long150,select_pixels,10,device).mean(axis=1); pilot_long_s=time.perf_counter()-t
+  clean_window=2 if aggregate(pilot_short,units)<aggregate(pilot_long,units) else 10
+  pilot_fit_s=checkpoint_ready_seconds(a.runs_root/f'g5-standard-formal-MovingMNIST-seed{seed}-w2',150)+checkpoint_ready_seconds(a.runs_root/f'g5-standard-formal-MovingMNIST-seed{seed}-w10',150)
+  pilot_total_s=pilot_fit_s
+  feasible=(pilot_total_s <= (shuffle_s+clean_s)*1.05)
+  decisions.append({"seed":seed,"shuffle_signal":signal,"shuffle_threshold_0":0.0,"shuffle_threshold_5pct":threshold,"shuffle_choose_window_0":10 if signal>0 else 2,"shuffle_choose_window_5pct":10 if signal>threshold else 2,"clean150_choose_window":clean_window,"shuffle_s":shuffle_s,"clean_s":clean_s,"pilot_short_s":pilot_s,"pilot_long_s":pilot_long_s,"pilot_fit_s":pilot_fit_s,"pilot_total_s":pilot_total_s,"screen_s":shuffle_s+clean_s,"wall_clock_feasible":bool(feasible),"pilot_updates":150,"pilot_compares":"0150-step short vs 0150-step long; selected window scored with 3000-step checkpoint"})
  (out/'freeze.json').write_text(json.dumps({"schema":"G6-fresh-transfer-freeze-v1","status":"ok","roster_opened_after_freeze":False,"decisions":decisions,"fresh_root":str(a.fresh_root)},sort_keys=True,separators=(',',':')))
  fresh=np.load(a.fresh_root/'MovingMNIST.npy',mmap_mode='r',allow_pickle=False).astype(np.float32,copy=False); fresh_rows=[json.loads(x) for x in (a.fresh_root/'MovingMNIST.jsonl').read_text().splitlines()];need(fresh.shape==(256,20,1,64,64) and len(fresh_rows)==len(fresh),"fresh shape"); fresh_units=[r['unit'] for r in fresh_rows]; rows=[]
  for d in decisions:
