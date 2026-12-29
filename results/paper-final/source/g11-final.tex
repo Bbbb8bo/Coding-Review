@@ -22,11 +22,11 @@ for two frames and 15,632,961 for ten frames, a relative gap of 0.158\%. Each
 seed has a 150-update checkpoint for the screen and a 3,000-update checkpoint
 for assessment. We froze five policies before opening the assessment cache.
 Always-short and always-long are fixed controls. Shuffle uses five
-distribution-preserving permutations and the registered 5\% copy-MSE threshold.
+within-clip prefix permutations that preserve the observed frame multiset and the last two frames. We make no claim that this operation preserves the population law of ordered natural-video clips. The registered 5\% copy-MSE threshold is applied to this diagnostic signal.
 Clean-pilot-same-stage compares the 150-update short and long scores. Prefix-fill
 replaces the first eight frames by the last observed frame before scoring the
 long model and uses the same threshold. Selection is global per seed, not
-per-clip routing. The total selection wall-clock cap was 20 seconds.
+per-clip routing. The total selection wall-clock cap was 20 seconds after the 150-update checkpoints had already been produced and cached. Checkpoint production is a separate training cost and is not included in this screening cap.
 
 \paragraph{Selection feasibility.}
 All three selection runs met the cap. Their total times were 5.90, 3.39, and
@@ -34,8 +34,8 @@ All three selection runs met the cap. Their total times were 5.90, 3.39, and
 all three seeds. Clean pilot selected ten frames for seed 2024 and two frames
 for seeds 2025 and 2026. Prefix-fill selected two frames for seed 2024 and ten
 frames for seeds 2025 and 2026. The earlier clean-pilot timing failure was
-therefore not reproduced under this frozen capacity-matched protocol, while the
-new result makes the hardware and protocol dependence explicit.
+therefore not reproduced under this frozen capacity-matched protocol. This is a post-checkpoint screening result, not an end-to-end training-cost comparison.
+The hardware and protocol dependence is explicit.
 
 \paragraph{Independent assessment.}
 On the 303 action--seed pairs in the assessment cohort, mean MSE was
@@ -48,8 +48,8 @@ intervals were $[-2.08,4.37]\times10^{-4}$,
 $[-0.39,3.66]\times10^{-4}$, and
 $[-1.83,0.82]\times10^{-4}$. The prefix-fill point estimate is favorable,
 but its interval includes zero. The experiment therefore supplies a
-pre-registered-style independent assessment of a policy boundary, not evidence
-that a perturbation rule or any adaptive policy dominates a fixed window.
+conditional independent selection-to-assessment test. It is not evidence
+that a perturbation rule or any adaptive policy dominates a fixed window. The assessment cohort is disjoint from selection, while the training cohort and fitted checkpoints are reused.
 
 \paragraph{Interpretation.}
 The new cohort strengthens the paper in three ways. It separates policy
@@ -58,11 +58,20 @@ screen can fit within a stated wall-clock budget, and tests a second perturbatio
 control without changing the fitted checkpoints. It does not remove all
 external-validity limits. Training data are reused, only one forecaster family
 and one update budget are tested, and the assessment has one clip per action.
-The main conclusion remains diagnostic: a distribution-preserving shuffle score
+The main conclusion remains diagnostic: a within-clip shuffle score
 is not a substitute for a refit comparison, and a policy that appears useful on
 one cohort can reduce to a fixed default or have an uncertain advantage on a new
 cohort.
 
 \input{tables/g11-final-policy}
+\input{tables/g11-protocol-summary}
+\input{tables/g10-threshold-scan}
+
+
+
+
+
+
+
 
 

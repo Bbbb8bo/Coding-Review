@@ -17,7 +17,18 @@ refit and transfer loss.
 \paragraph{Reliance, utility, and refitting.}
 Permutation reliance, removal-and-retrain, and algorithm-agnostic importance answer different questions about a fitted model, a learning procedure, or an attainable risk \citep{fisher2019,hooker2021,roar2019,williamson2023}. Recent cross-channel forecasting work makes the same distinction explicit by separating observed dependency, controlled predictive utility, and functional reliance, and by showing that rankings can depend on the forecaster \citep{choi2026crosschannel}. Our S--G--D decomposition specializes this distinction to temporal context selection under a fixed update budget, where the selected window must be validated after transfer.
 
+\paragraph{Decision-oriented screening.}
+WinIT and Relative Feature Importance illustrate that changing the perturbation
+reference can improve the interpretability of a fixed-model score, but neither
+turns that score into a refit estimate. FORTE similarly treats feature tests as
+part of a decision and deprecation workflow rather than as standalone evidence
+of utility \citep{arun2026forte}. Compute-value auditing and related selector
+work motivate reporting the full cost of producing a screen, not only the
+inference time after cached artifacts exist. We use these ideas to separate
+screening cost, refit cost, and assessment loss, while keeping the final claim
+conditional on the tested forecaster and cohorts.
 \paragraph{Context in video prediction.}
 OpenSTL provides a standardized, open implementation and multi-dataset benchmark for spatio-temporal prediction \citep{tan2023openstl}; SimVPv2 and PredBench further motivate lightweight forecasters and explicit protocol reporting \citep{tan2022simvpv2,wang2024predbench}. We use a standard gSTA-based forecaster as a replication anchor, while retaining the custom paired and matched-cost design needed for our decision question. Moving Symbols provides controlled appearance and motion shifts for video-prediction diagnostics \citep{szeto2018movingsymbols}. Our contribution is a diagnostic of proxy-to-refit validity, rather than a new video-prediction architecture or a claim that one context length is universally optimal.
 
 Other work shuffles context or changes history at fixed current state and future actions \citep{wang2026,an2026}. TemporalLens uses final-frame-preserving shuffles and structured temporal occlusions to diagnose whether a video detector relies on temporal context \citep{tomotakidawoud2026}. Its target is fixed-model temporal reliance, whereas our target is the outcome of a separately trained context choice. In video language models, temporal restrictions are studied as a representation question \citep{shic2025}. Our analogous distinction is between reordering the past and training on less of it.
+
