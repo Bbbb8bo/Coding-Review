@@ -315,11 +315,11 @@ than a population reliability estimate. They show that the operational rule
 can change its action under fresh permutations when the fitted signal lies
 near its threshold. The raw draw table and the exact protocol are included in
 \texttt{results/public\_probe\_multiseed/fresh-permutation-kth-20261229}.
-\section{Capacity sensitivity audit}
+\section{Historical capacity sensitivity audit}
 The earlier capacity-matched archive was generated from the author-test cache because
 the input binding was copied from the formal test cache. Its numbers and archive are
 preserved in the repository with an erratum, but they are excluded from the paper.
-G9 now includes a parameter-matched follow-up on the frozen UCF101 train,
+The historical G9 archive includes a parameter-matched follow-up on the frozen UCF101 train,
 selection, and assessment boundary. The short adapter uses $h_T=380$ with
 15,608,273 parameters and the long adapter uses $h_T=256$ with 15,632,961
 parameters, a relative gap of 0.158\%. Both use the same optimizer, batch size,
@@ -393,6 +393,7 @@ The shuffle and always-long policies coincide on all three seeds and have zero a
 \caption{UCF101 context effect on the frozen evaluation roster. Bars show seed-specific endpoint differences and the seed-aware descriptive interval.}
 \label{fig:ucf101-window-supplement}
 \end{figure}
+
 
 
 
