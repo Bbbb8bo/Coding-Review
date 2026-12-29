@@ -277,7 +277,7 @@ def evaluate(args):
     write_json(output/"run.json",result); print(json.dumps({"status":"ok","rows":len(test_rows),"output":str(output)},sort_keys=True))
 
 def train(args):
-    rows,frames,_=load_cache(args.train_cache,"train"); config_sha=hashlib.sha256(Path(args.config).read_bytes()).hexdigest(); device=torch.device(args.device); Path(args.runs_root).mkdir(parents=True,exist_ok=True); reports=[]
+    rows,frames,_=load_cache(args.train_cache,"train"); config_sha=args.config_sha256 or hashlib.sha256(Path(args.config).read_bytes()).hexdigest(); device=torch.device(args.device); Path(args.runs_root).mkdir(parents=True,exist_ok=True); reports=[]
     architecture, parameter_counts, capacity_gap = capacity_profile()
     for seed in SEEDS:
         for window in WINDOWS: reports.append(train_case(frames,rows,seed,window,Path(args.runs_root)/f"seed{seed}-w{window}",config_sha,device))
@@ -285,7 +285,7 @@ def train(args):
 
 def main():
     p=argparse.ArgumentParser(); sub=p.add_subparsers(dest="mode",required=True)
-    t=sub.add_parser("train"); t.add_argument("--train-cache",type=Path,required=True); t.add_argument("--runs-root",type=Path,required=True); t.add_argument("--config",type=Path,required=True); t.add_argument("--device",choices=("cpu","cuda"),default="cpu")
+    t=sub.add_parser("train"); t.add_argument("--train-cache",type=Path,required=True); t.add_argument("--runs-root",type=Path,required=True); t.add_argument("--config",type=Path); t.add_argument("--config-sha256"); t.add_argument("--device",choices=("cpu","cuda"),default="cpu")
     f=sub.add_parser("freeze"); f.add_argument("--train-cache",type=Path,required=True); f.add_argument("--select-cache",type=Path,required=True); f.add_argument("--runs-root",type=Path,required=True); f.add_argument("--output",type=Path,required=True); f.add_argument("--config",type=Path,required=True); f.add_argument("--device",choices=("cpu","cuda"),default="cpu")
     e=sub.add_parser("evaluate"); e.add_argument("--test-cache",type=Path,required=True); e.add_argument("--runs-root",type=Path,required=True); e.add_argument("--freeze",type=Path,required=True); e.add_argument("--output",type=Path,required=True); e.add_argument("--device",choices=("cpu","cuda"),default="cpu")
     args=p.parse_args(); {"train":train,"freeze":freeze,"evaluate":evaluate}[args.mode](args)
