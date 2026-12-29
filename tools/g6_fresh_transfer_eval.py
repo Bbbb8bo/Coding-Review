@@ -6,6 +6,8 @@ import numpy as np
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
+if not (ROOT / "temporal_review").is_dir():
+    ROOT = Path(__file__).resolve().parent / "repo"
 import sys
 sys.path.insert(0, str(ROOT))
 from temporal_review.public_loader import block
@@ -111,7 +113,7 @@ def main():
   t=time.perf_counter(); pilot_long=score(long150,select_pixels,10,device).mean(axis=1); pilot_long_s=time.perf_counter()-t
   clean_window=2 if aggregate(pilot_short,units)<aggregate(pilot_long,units) else 10
   pilot_fit_s=checkpoint_ready_seconds(a.runs_root/f'g5-standard-formal-MovingMNIST-seed{seed}-w2',150)+checkpoint_ready_seconds(a.runs_root/f'g5-standard-formal-MovingMNIST-seed{seed}-w10',150)
-  pilot_total_s=pilot_fit_s
+  pilot_total_s=pilot_fit_s+pilot_s+pilot_long_s
   feasible=(pilot_total_s <= (shuffle_s+clean_s)*1.05)
   decisions.append({"seed":seed,"shuffle_signal":signal,"shuffle_threshold_0":0.0,"shuffle_threshold_5pct":threshold,"shuffle_choose_window_0":10 if signal>0 else 2,"shuffle_choose_window_5pct":10 if signal>threshold else 2,"clean150_choose_window":clean_window,"shuffle_s":shuffle_s,"clean_s":clean_s,"pilot_short_s":pilot_s,"pilot_long_s":pilot_long_s,"pilot_fit_s":pilot_fit_s,"pilot_total_s":pilot_total_s,"screen_s":shuffle_s+clean_s,"wall_clock_feasible":bool(feasible),"pilot_updates":150,"pilot_compares":"0150-step short vs 0150-step long; selected window scored with 3000-step checkpoint"})
  (out/'freeze.json').write_text(json.dumps({"schema":"G6-fresh-transfer-freeze-v1","status":"ok","roster_opened_after_freeze":False,"decisions":decisions,"fresh_root":str(a.fresh_root)},sort_keys=True,separators=(',',':')))
