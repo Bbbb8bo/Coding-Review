@@ -1,0 +1,85 @@
+{
+  "assess_opened": false,
+  "batch_size": 64,
+  "cases": [
+    {
+      "checkpoint_sha256": "9472df6c64181e13c8d03aa6d482607b2f4446b59edf7547447a7b31aa0eebc2",
+      "clean_MSE": 0.0013039043129429908,
+      "copy_MSE": 0.002731485171452728,
+      "dataset": "KTH",
+      "model_sha256": "45b554d30dd3350ede381cf2095a69e71b786eb6bba177df72101dc06d4afcf5",
+      "seed": 2024,
+      "selection_count": 1657
+    },
+    {
+      "checkpoint_sha256": "715876f14326cbd65c60fb5b11f1c32c568b6051cda9cf13c8873d1d31bcbb62",
+      "clean_MSE": 0.001327035803252134,
+      "copy_MSE": 0.002731485171452728,
+      "dataset": "KTH",
+      "model_sha256": "384223c23338c24162433b07cc6d4d75ec40a62ea207c6e07c2a90ec5262549b",
+      "seed": 2025,
+      "selection_count": 1657
+    },
+    {
+      "checkpoint_sha256": "492c451b26f0a5c715228bd9f8f1f7ccb3aa5021a27b027dd6559b1e458d4918",
+      "clean_MSE": 0.0013531322302937753,
+      "copy_MSE": 0.002731485171452728,
+      "dataset": "KTH",
+      "model_sha256": "c1b67e86baa77f1f8b06736639606abe1c2ec05718981e45ffbdd5f268f0ae7c",
+      "seed": 2026,
+      "selection_count": 1657
+    },
+    {
+      "checkpoint_sha256": "30123e3546028e76fba18517c76081ad447bede15762b1d84623073b91f09818",
+      "clean_MSE": 0.01675560890176699,
+      "copy_MSE": 0.04887566153389557,
+      "dataset": "MovingMNIST",
+      "model_sha256": "0d3b93f92b2b509bed29f86caef9d199a27aa1dac1b1b87abbab3d207107fe1f",
+      "seed": 2024,
+      "selection_count": 65
+    },
+    {
+      "checkpoint_sha256": "d8a3f8571aa028eaf6e026027b5bb842e04e085768bb5f40359cb8a04a5d5f6b",
+      "clean_MSE": 0.016939612289538827,
+      "copy_MSE": 0.04887566153389557,
+      "dataset": "MovingMNIST",
+      "model_sha256": "b6705074606682080f5ca905e93d3c5eadc4c46f116b22b22520c27c5ebbac29",
+      "seed": 2025,
+      "selection_count": 65
+    },
+    {
+      "checkpoint_sha256": "fd33595ad1de556cc63c83d035f28e71cc0fa9332730840c0f7a3d1550a41beb",
+      "clean_MSE": 0.017368660212150784,
+      "copy_MSE": 0.04887566153389557,
+      "dataset": "MovingMNIST",
+      "model_sha256": "f4e82577dd7127a42c1060c2eec6523f8be1895eb526596768c4065392c687ba",
+      "seed": 2026,
+      "selection_count": 65
+    }
+  ],
+  "datasets": [
+    "KTH",
+    "MovingMNIST"
+  ],
+  "draw_count": 20,
+  "environment": {
+    "cuda": "12.8",
+    "device": "cuda",
+    "pid": 177788,
+    "python": "3.12.3 | packaged by Anaconda, Inc. | (main, May  6 2024, 19:46:43) [GCC 11.2.0]",
+    "torch": "2.8.0+cu128"
+  },
+  "permutation_seed": 20261229,
+  "permutations_per_draw": 5,
+  "protocol": "g5-standard-gsta-fresh-permutation-v1",
+  "schema": "g5_standard_fresh_permutation_v1",
+  "seeds": [
+    2024,
+    2025,
+    2026
+  ],
+  "selection_only": true,
+  "status": "ok",
+  "test_opened": false,
+  "threshold": 0.05
+}
