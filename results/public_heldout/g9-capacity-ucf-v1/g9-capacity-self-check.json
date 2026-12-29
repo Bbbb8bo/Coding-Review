@@ -1,0 +1,42 @@
+{
+  "status": "ok",
+  "evaluation_status": "ok",
+  "row_count": 303,
+  "action_count": 101,
+  "family": "simvp_v2_gsta_capacity_match_v1",
+  "parameter_counts": {
+    "10": 15632961,
+    "2": 15608273
+  },
+  "parameter_relative_gap": 0.001580475342299219,
+  "freeze_status": "frozen",
+  "freeze_schema": "g9_ucf101_capacity_freeze_v1",
+  "decisions": [
+    {
+      "seed": 2024,
+      "shuffle_window": 2,
+      "clean_pilot_window": 10,
+      "shuffle_ratio": 0.021063064723768083,
+      "wall_clock_feasible": false
+    },
+    {
+      "seed": 2025,
+      "shuffle_window": 2,
+      "clean_pilot_window": 10,
+      "shuffle_ratio": 0.026698941155762747,
+      "wall_clock_feasible": false
+    },
+    {
+      "seed": 2026,
+      "shuffle_window": 2,
+      "clean_pilot_window": 10,
+      "shuffle_ratio": 0.030279371172712646,
+      "wall_clock_feasible": false
+    }
+  ],
+  "files": {
+    "eval_run": "7b937bb5d793bee555d9b708ed19e4449131ae17ece4767e00930d3a51e6c08b",
+    "freeze": "853066dad54e73b04ccb674b84057d298e55e0e3e45a8317efa780cc918313c2",
+    "policy_costs": "2d2745efd6e9d27f704a2eb35b15eecc187fed6c10565c39ed97e6c3634792bf"
+  }
+}

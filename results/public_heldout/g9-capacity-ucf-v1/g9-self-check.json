@@ -1,0 +1,114 @@
+{
+  "schema": "g9_ucf101_unpriced_reanalysis_v1",
+  "status": "ok",
+  "source_root": "D:\\coding review\\management\\acceptance\\G8",
+  "output_root": "D:\\coding review\\management\\acceptance\\G9",
+  "input_hashes": {
+    "action": "4bff718450036b05c14d5151266c783139bd7f60a8af0548d21aa8539015efb9",
+    "clip": "9277d6c6566467fd25ac62d82fd31bf88c06cf8cce38489647493eafe0a60659",
+    "bootstrap": "553eb5555774abf0c4e519500a7620af099e487d1d0285fbee4bdbf95431566a",
+    "costs": "16e588081a7b69935331202da8fb77e4bb577c3fcd99db382a1e183fd6396841",
+    "freeze": "8fbc1c62a748d3ef36d2b870e618b3c825f5eb43684de58fab7e887c0b19a2af"
+  },
+  "counts": {
+    "action_rows": 1212,
+    "clip_rows": 3636,
+    "policy_rows": 12,
+    "cost_rows": 24
+  },
+  "checks": [
+    {
+      "name": "input_files_present",
+      "status": "PASS"
+    },
+    {
+      "name": "unpriced_clean_rule_all_positive",
+      "status": "PASS"
+    },
+    {
+      "name": "registered_clean_rule_all_long",
+      "status": "PASS"
+    },
+    {
+      "name": "action_level_complete",
+      "status": "PASS"
+    },
+    {
+      "name": "signed_difference_consistency",
+      "status": "PASS"
+    },
+    {
+      "name": "fixed_regret_matches_bootstrap",
+      "status": "PASS"
+    },
+    {
+      "name": "oracle_regret_matches_bootstrap",
+      "status": "PASS"
+    },
+    {
+      "name": "policy_row_shape",
+      "status": "PASS"
+    },
+    {
+      "name": "cost_row_shape",
+      "status": "PASS"
+    },
+    {
+      "name": "unified_row_shape",
+      "status": "PASS"
+    },
+    {
+      "name": "g8_source_unchanged_inputs_hashed",
+      "status": "PASS"
+    }
+  ],
+  "summary": {
+    "unpriced_g_sel_positive_seeds": [
+      2024,
+      2025,
+      2026
+    ],
+    "registered_clean_windows": [
+      {
+        "seed": 2024,
+        "window": 10
+      },
+      {
+        "seed": 2025,
+        "window": 10
+      },
+      {
+        "seed": 2026,
+        "window": 10
+      }
+    ],
+    "signed_long_minus_short": [
+      {
+        "seed": 2024,
+        "value": 0.000225620274
+      },
+      {
+        "seed": 2025,
+        "value": -0.000323082436
+      },
+      {
+        "seed": 2026,
+        "value": -0.000619959321
+      }
+    ],
+    "assessment_winners": [
+      {
+        "seed": 2024,
+        "winner": "short"
+      },
+      {
+        "seed": 2025,
+        "winner": "long"
+      },
+      {
+        "seed": 2026,
+        "winner": "long"
+      }
+    ]
+  }
+}
