@@ -1,0 +1,26 @@
+{"error": "UCF-101/PommelHorse/v_PommelHorse_g03_c03.avi AVI frame rate", "error_type": "ValueError", "status": "failed"}
+Traceback (most recent call last):
+  File "/root/autodl-tmp/coding-review/g11-v5/G11-4090D-01.py", line 63, in cache
+    history,future,seal=eng.process(avi,ffmpeg,time.monotonic()+args.limit_seconds-(time.monotonic()-begin))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/autodl-tmp/coding-review/g11-v5/repo/temporal_review/ucf_engineering.py", line 195, in process
+    n, codec, start, rate, scale, usec = metadata(avi)
+                                         ^^^^^^^^^^^^^
+  File "/root/autodl-tmp/coding-review/g11-v5/repo/temporal_review/ucf_engineering.py", line 183, in metadata
+    require((rate,scale) in {(25,1),(30000,1001)}, 'AVI frame rate')
+  File "/root/autodl-tmp/coding-review/g11-v5/repo/temporal_review/ucf_engineering.py", line 24, in require
+    raise ValueError(msg)
+ValueError: AVI frame rate
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/root/autodl-tmp/coding-review/g11-v5/G11-4090D-01.py", line 175, in <module>
+    try: main()
+         ^^^^^^
+  File "/root/autodl-tmp/coding-review/g11-v5/G11-4090D-01.py", line 173, in main
+    a=p.parse_args(); return {"preflight":preflight,"cache":cache,"select":select,"assess":assess,"smoke":smoke}[a.mode](a)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/autodl-tmp/coding-review/g11-v5/G11-4090D-01.py", line 65, in cache
+    raise ValueError(f"{row['name']} {exc}") from exc
+ValueError: UCF-101/PommelHorse/v_PommelHorse_g03_c03.avi AVI frame rate

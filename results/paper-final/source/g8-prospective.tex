@@ -1,0 +1,133 @@
+\section{Prospective natural-video policy test and G11 revision of frozen evidence}
+\label{sec:g8-prospective}
+
+\paragraph{Registration, source groups, and data.}
+We registered a prospective policy comparison on UCF101 before opening the
+assessment cache. The analysis unit is a clip and the bootstrap unit is an
+action class. A preliminary roster was stopped before scoring when its first
+decoder check exposed a logged frame-count mismatch. We retained that failure
+and constructed a versioned decoder-eligible roster of 303 clips from 101
+actions. Each row retains its archive source hash and UCF101 source-group
+label. The final roster was selected after excluding prior accessed names and
+is hash-separated from the historical training, selection, and evaluation
+rosters. The group labels are audit keys, not independent sampling units, so
+we report action-balanced risks and action-level bootstrap intervals rather
+than treating 303 clips as independent training replications.
+
+\paragraph{Locked policies and checkpoint semantics.}
+The original G8 fits used the same gSTA forecaster family for two and ten input
+frames, three fixed seeds, and 3,000 updates per final fit. The two windows
+have 7.58M and 15.63M parameters, respectively, so the comparison is not
+capacity-controlled. Before opening assessment, the long model was scored on
+clean and five-shuffled selection inputs. The locked shuffle rule selected long
+when its shuffle signal exceeded $0.05C$, where $C$ is copy MSE. A clean-150
+pilot trained a short candidate for 150 updates and compared that short pilot
+score with the recorded clean score of the long candidate in the freeze
+manifest. Its selection gain
+is
+\[
+G_{\rm sel}=E_{2,\mathrm{pilot}}-E_{10,\mathrm{pilot}}.
+\]
+The zero-price rule chooses long when $G_{\rm sel}>0$. The G9 columns named
+\texttt{clean\_pilot\_short\_mse} and \texttt{clean\_pilot\_long\_mse} are selection scores, not
+final assessment risks. This sign is a checkpoint-selection rule. It is not an
+estimate of final assessment risk and does not mean that the 150-update
+checkpoint is deployed. After the action was frozen, assessment used the
+corresponding frozen 3,000-update checkpoint.
+Always-short and always-long are fixed-window controls.
+
+\paragraph{G10 CPU reanalysis of the frozen G9 evidence.}
+G10 recomputed the clean rule, signed assessment contrast, policy regrets, and
+cost joins from the frozen G8 CSV and JSON files using CPU/Node only. No model
+training, checkpoint selection, or GPU inference was run in this reanalysis, and the G8
+input hashes are unchanged. $G_{\rm sel}$ was positive for seeds 2024, 2025,
+and 2026 at $0.001767$, $0.004706$, and $0.002323$, respectively. Thus the
+zero-price clean rule and the registered 5\% clean rule both choose ten frames
+in all three seeds. The assessment winner varies by seed. Long minus short
+action-balanced risk is $+0.000226$ for 2024, $-0.000323$ for 2025, and
+$-0.000620$ for 2026. Table~\ref{tab:g9-unified} places these values beside
+both policy regrets, oracle intervals, and screen timings.
+
+\input{tables/g9-unified-main}
+
+\paragraph{Threshold-only sensitivity and signed contrasts.}
+Keeping the unpriced action-balanced assessment MSE fixed, we scanned the
+registered thresholds at $0\%$, $2\%$, $5\%$ and $10\%$ without changing fits
+or assessment rows. In the original pair, the shuffle rule chooses long for
+all seeds at $0\%$, chooses $2/10/10$ for seeds 2024/2025/2026 at $2\%$, and
+chooses short for all seeds at $5\%$ and $10\%$. The clean signal chooses long
+at every threshold. The capacity-matched pair shows the same qualitative
+shuffle transition, with all-long at $0\%$ and $2\%$ and all-short at $5\%$
+and $10\%$; the clean signal again chooses long throughout. Table~\ref{tab:g10-threshold-scan}
+reports the signal ratios, actions, fixed assessment MSE and point regret.
+This is a descriptive threshold scan, not threshold calibration.
+
+\input{tables/g10-threshold-scan}
+
+For the original pair, the signed long-minus-short action-balanced contrast is
+$0.000226$ [$-0.000010,0.000498$] for seed 2024,
+$-0.000323$ [$-0.000583,-0.000069$] for seed 2025, and
+$-0.000620$ [$-0.000819,-0.000432$] for seed 2026. A hierarchical
+seed-and-action resampling interval is $[-0.000621,0.000203]$ around the
+pooled descriptive point estimate $-0.000239$. The capacity-matched values are
+$0.000086$ [$-0.000190,0.000346$], $-0.000112$
+[$-0.000408,0.000235$], and $-0.000608$
+[$-0.000850,-0.000368$], with a pooled interval
+$[-0.000595,0.000127]$. These intervals condition on the fitted checkpoints
+and the frozen action roster. They do not estimate a new training or selection
+cohort.
+
+\input{tables/g10-signed-ci}
+
+\paragraph{Capacity-controlled follow-up.}
+We also retrained the same gSTA family in run family
+\texttt{simvp\_v2\_gsta\_capacity\_match\_v1} with a parameter-matched pair on the
+same frozen UCF101 train, selection, and assessment boundary. The short model
+used $h_T=380$ and 15,608,273 parameters. The long model used $h_T=256$ and
+15,632,961 parameters, a relative gap of 0.158\%. Optimizer, batch size,
+training order construction, seed set, update cap, checkpoint schedule, and
+303-clip assessment roster were held fixed. The locked shuffle selected short
+and the clean-150 pilot selected long for every seed. The capacity evidence
+also marks the clean-150 wall-clock track infeasible in every seed. On
+assessment, short was
+the better fixed action in 2024 and long in 2025 and 2026. Table~\ref{tab:g9-capacity}
+reports both fixed-window point regret and per-clip oracle regret. This removes
+the largest parameter-count confound for this comparison, while leaving
+initialization and optimization paths part of the declared protocol.
+
+\paragraph{Policy interpretation.}
+The locked shuffle selects two frames in all three seeds, while both clean
+rules select ten. Its fixed-window point regrets are $0$, $0.000323$, and
+$0.000620$ in seed order. The clean rule has point regrets $0.000226$, $0$,
+and $0$. The per-clip oracle intervals quantify a different estimand from fixed-window
+point regret. We do not use overlap between oracle intervals as a test of the
+signed policy contrast. In particular, the seed-2026 intervals are disjoint
+and the text does not describe them as overlapping. These rows show a
+seed-sensitive policy boundary on this frozen roster. They do not show that an
+adaptive policy beats either fixed window, and they do not establish a
+population ranking of contexts.
+
+\paragraph{Cost boundary.}
+The registered screen times were 4.30--5.16 seconds for five shuffles and
+10.15--11.34 seconds for the clean-150 pilot. The clean pilot therefore fails
+the registered matched-wall-clock screen budget in every seed. The released
+unified-cost table additionally records final-fit training seconds and
+selected-window or both-window assessment inference. Its training component
+covers both final fits, not an incremental policy charge. Its totals exclude
+video decoding, model loading, warm-up, export, and other unrecorded overhead.
+They are measured subroutine totals, not end-to-end deployment latency. The
+matched-update comparison remains valid under the registered update cap. We
+therefore report update and wall-clock feasibility separately and do not
+generalize this timing order to other hardware or schedules.
+
+\paragraph{Scope.}
+This is evidence that a shuffle proxy and a clean pilot can make different,
+seed-sensitive choices under one frozen natural-video workload. In this roster,
+those choices coincide with opposite fixed defaults, so the experiment does not
+show a gain from adaptive selection. The capacity-controlled follow-up removes
+the largest parameter-count difference for this UCF101 comparison, while
+initialization and optimization trajectories remain part of the protocol. It is
+one capacity-controlled roster, not a second selection cohort or assessment
+roster. The result remains conditional on the source-group screen, forecaster
+implementation, seeds, update cap, and cost rule. It does not establish a
+universal policy or a pure history-length effect across datasets.

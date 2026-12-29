@@ -1,0 +1,23 @@
+\section{Related work}
+\paragraph{Temporal importance and position.}
+TIME uses model-agnostic perturbations and hierarchical hypothesis control to
+identify important temporal features, their salient windows, and whether order
+within a window matters \citep{sood2022}. Its validation step retrains a model
+using the selected features and timesteps, then evaluates that retrained model
+on held-out data. This makes TIME closer to feature selection than to a score
+of a fixed predictor alone. OrdShap likewise separates feature-value
+importance from feature-position importance in sequential black-box models
+\citep{hill2025ordshap}. Our question is narrower. Can an order perturbation
+of a trained long-context video predictor replace the clean, separately
+trained comparison needed to choose a shorter context under a fixed update
+budget? We therefore evaluate the perturbation as a decision proxy and score
+its frozen decision on new units, while keeping proxy loss distinct from
+refit and transfer loss.
+
+\paragraph{Reliance, utility, and refitting.}
+Permutation reliance, removal-and-retrain, and algorithm-agnostic importance answer different questions about a fitted model, a learning procedure, or an attainable risk \citep{fisher2019,hooker2021,roar2019,williamson2023}. Recent cross-channel forecasting work makes the same distinction explicit by separating observed dependency, controlled predictive utility, and functional reliance, and by showing that rankings can depend on the forecaster \citep{choi2026crosschannel}. Our S--G--D decomposition specializes this distinction to temporal context selection under a fixed update budget, where the selected window must be validated after transfer.
+
+\paragraph{Context in video prediction.}
+OpenSTL provides a standardized, open implementation and multi-dataset benchmark for spatio-temporal prediction \citep{tan2023openstl}; SimVPv2 and PredBench further motivate lightweight forecasters and explicit protocol reporting \citep{tan2022simvpv2,wang2024predbench}. We use a standard gSTA-based forecaster as a replication anchor, while retaining the custom paired and matched-cost design needed for our decision question. Moving Symbols provides controlled appearance and motion shifts for video-prediction diagnostics \citep{szeto2018movingsymbols}. Our contribution is a diagnostic of proxy-to-refit validity, rather than a new video-prediction architecture or a claim that one context length is universally optimal.
+
+Other work shuffles context or changes history at fixed current state and future actions \citep{wang2026,an2026}. TemporalLens uses final-frame-preserving shuffles and structured temporal occlusions to diagnose whether a video detector relies on temporal context \citep{tomotakidawoud2026}. Its target is fixed-model temporal reliance, whereas our target is the outcome of a separately trained context choice. In video language models, temporal restrictions are studied as a representation question \citep{shic2025}. Our analogous distinction is between reordering the past and training on less of it.

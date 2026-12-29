@@ -1,0 +1,59 @@
+\subsection{What can a shuffle score identify?}
+\label{sec:identification}
+
+A short and a long history may both leave uncertainty about the future.
+For a fixed pair of predictors, let $X$ be the full history, $T$ its
+two-frame suffix, $Y$ the future and $m_V=\mathbb E[Y\mid V]$.
+All risks below refer to one distribution. Here $C$ is the population
+copy risk. In the empirical decision rule $C$ is held fixed at the
+selection estimate. The squared norm averages
+over forecast steps and pixels. Let $e_L$ and $e_S$ be the expected
+squared distances from the long and short predictors to $m_X$ and
+$m_T$, respectively. Conditional-mean orthogonality gives
+\[
+ G=\mathbb E\|m_X-m_T\|^2 + e_S-e_L.
+\]
+The first term is nonnegative even if neither history determines the
+future. A negative population gain requires excess error on the long
+side. Observed gains alone cannot distinguish finite training,
+architectural restrictions and a change in the data distribution.
+
+\paragraph{What survives random order?}
+Write $\mathcal{M}$ for $T$ together with the multiset of early frames.
+Let $X'$ be the result of an independent uniform index permutation
+of the prefix, initially including the identity. Conditional on $\mathcal{M}$,
+every original order induces the same law for $X'$. Each visible
+ordering has the same number of preimages, even with repeated frames.
+Hence $X'$ and $Y$ are conditionally independent given $\mathcal{M}$. Define
+\[
+ Q=\mathbb E\|f(X')-m_{\mathcal{M}}\|^2,\quad
+ H=\mathbb E\|m_{\mathcal{M}}-m_T\|^2,
+\]
+where $f$ is the long predictor. Its shuffled risk is the risk
+of $m_{\mathcal{M}}$ plus $Q$. The short risk is the risk of $m_{\mathcal{M}}$ plus
+$H+e_S$. For the uniform law on the $8!-1$ nonidentity permutations,
+including the identity would reduce $E_p$ by $S/8!$. Therefore
+\[
+ \boxed{D=Q-H-e_S+S/8!}.
+\]
+The predictor's error relative to the unordered conditional mean
+competes with information retained in the multiset and the short
+model's excess error. The identity correction avoids assuming
+conditional independence after excluding one ordering. This
+population calculation does not equate a particular five-shuffle
+estimate with its expectation.
+
+\paragraph{Proposition (post hoc).}
+Even the exact population values of copy risk $C$, $E_{10}$, $E_p$
+and $S$ do not in general identify the sign of $G$ for fixed predictors.
+This holds when shuffling preserves the input distribution. If both
+predictors are conditional means, the sign of $S-G$ and the preferred
+window under a positive long-window charge can still differ at identical
+values of these summaries.
+
+In Appendix~\ref{sec:proof}, the same fixed predictors in two
+populations have $C=1/2$, $E_{10}=15/64$ and $S=630/40319$,
+but $G$ is $1/64$ in one and $-1/64$ in the other. Order cues
+determine shuffle damage, while the predictive value of a suffix
+bit differs. The result concerns these summaries and leaves room
+for calibration on a specific population.

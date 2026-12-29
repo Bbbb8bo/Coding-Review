@@ -1,0 +1,407 @@
+\section{Two populations with identical shuffle summaries}\label{sec:proof}
+\paragraph{Construction.}
+Take independent fair bits $U,Z,W$. Conditional on $U$, draw an eight-bit
+string $p$ uniformly with $3+2U$ ones, independently of $(Z,W)$.
+The ten frames have first pixels $(p,Z,W)$ and zero second pixels.
+Let $O$ indicate that $p$ is lexicographically larger than its reversal.
+Reversal pairs all strings since odd weight rules out a palindrome.
+Thus $O$ is balanced conditional on $U$. Write $r(u)=2u-1$.
+Draw two conditionally independent Bernoulli pixels with means
+\[
+ m_1=\tfrac12+\tfrac18 r(U)+b\,r(Z), \qquad
+ m_2=\tfrac12+\tfrac18 r(O)
+\]
+and repeat this draw over all ten target frames. Repeat the following
+predictions over the same horizon. Fix the long prediction to
+$(1/2+r(U)/8,m_2)$ and the short one to $(1/2+r(Z)/8,1/2)$.
+
+The copy prediction $(W,0)$ has risk $1/2$.
+Expanding the Bernoulli loss $m(1-m)+(a-m)^2$ for prediction $a$ gives
+$E_{10}=15/64$ and $E_2=1/4+1/128-b/8$.
+Under an independent uniform nonidentity permutation of the prefix,
+$28\cdot3!\,5!=20160$ of $8!-1$ permutations flip $O$. Only the
+second predicted pixel changes. Each flip adds $(1/4)^2/2$ in
+conditional expected loss, so $S=630/40319$ for either $b$.
+Taking $b=1/16$ or $5/16$ gives $G=1/64$ or $-1/64$, respectively.
+The input law stays unchanged and all conditional probabilities are
+strictly between zero and one. Any deterministic choice based on those
+summaries alone pays $1/64$ excess in one of these two worlds.
+
+\paragraph{Conditional-mean predictors.}
+Keep the second pixel and replace $m_1$ by $1/4+L/2$, with $L=Z$
+or $L=U$. Use $m_X$ and $m_T$ as the two predictions in each world.
+Both have $C=1/2$, $E_{10}=27/128$ and $S=630/40319$. In the first
+world $T$ reveals $L$, giving $E_2=28/128$. In the second it does
+not, giving $E_2=32/128$. Hence $G$ is $1/128$ or $5/128$, straddling
+$S$. Pure MSE favors long in both worlds. Charging $1/40$ for long
+context reverses only the first choice.
+
+These are existence results about summary statistics. They impose no
+training dynamics and do not rule out useful distribution-specific
+calibration. The population expectation averages all nonidentity index
+permutations, including pixel ties. A frozen set of five can differ.
+For example, one flip per five yields expected damage $1/160$, below
+both conditional-mean gains. The construction was developed after
+observing the benchmark results.
+
+\section{Analytic motion examples}\label{sec:motion}
+
+These two post-development examples concern specified predictors. Their purpose is to show which
+mechanisms are possible. They do not describe what the fitted networks learned. Assume that
+horizontal position is recovered exactly from the brightness centroid of a fixed sprite with no
+clipping. The sprite is translated by linear interpolation, so distinct positions give distinct
+frames. Use physical times $-9,\ldots,0$ for the input and $1,\ldots,10$ for the targets.
+
+\paragraph{An order-sensitive estimator when two frames suffice.}
+With constant velocity $v\ne 0$, $x_{-k}=x_0-kv$. The short model estimates $v=x_0-x_{-1}$.
+The long model fixes the intercept at $x_0$ and uses
+$\hat v=\sum_{k=1}^9 k(x_0-x_{-k})/\sum_{k=1}^9 k^2$. Both extrapolate exactly.
+After a permutation $\pi$ of lags 2 through 9 with $\pi(1)=1$, expanding the square gives
+\[
+ 1-\hat v_\pi/v=\frac{\sum_{k=1}^9 (k-\pi(k))^2}{2\sum_{k=1}^9 k^2}.
+\]
+Any nonidentity permutation makes the numerator positive. For $x_0=24$ and $v=1$, the
+estimates range from $201/285$ to $284/285$, so all extrapolations stay in frame.
+Damage is strictly positive at zero clean gain.
+
+\paragraph{An order-invariant estimator when two frames are insufficient.}
+With equal probabilities let $a=\pm 1/4$ and $x_t=x_0+v_0t+a\,t(t+1)/2$.
+The final two frames coincide. The two futures $Y_+$ and $Y_-$ differ, giving a minimum short
+risk of $\|Y_+-Y_-\|^2/4$ at their midpoint. The sum of prefix positions is
+$8x_0-44v_0+120a$. As $v_0=x_0-x_{-1}$, a long predictor can recover acceleration exactly
+from the sum and the suffix, before and after every permutation. Damage is zero at strictly
+positive clean gain. This acceleration construction differs from the occlusion training control.
+
+
+\clearpage
+\section{From data to fitted pairs}\label{sec:implementation}
+\paragraph{Splits and clipping.}
+All forecasts use grayscale $64\times64$ frames with values in $[0,1]$.
+For Moving MNIST we group the 640 generated clips by the transitive closure of shared
+source-digit pixel digests or individual digit trajectories. The 512 training clips form 498
+components and the other 128 form 126. The first half of the latter components in a fixed
+hash order supplies selection data. The official test file has no matching source identifiers,
+so resampling treats each test video as a unit. Reuse of unknown digits or trajectories could
+narrow the apparent uncertainty.
+
+KTH training subjects are 11--18. Subjects 20, 23, 24 and 25 supply selection clips,
+and 1, 4, 19 and 21 supply independent development clips. The other nine supply test clips.
+We take 20-frame windows at stride 20 within annotated inclusive intervals.
+One planned development-side source (subject 13, hand clapping, scene 3) was absent.
+For subject 1, boxing, scene 4, a segment ending at frame 370 exceeded the decoded length of
+305. Excluding the entire segment removed six nominal windows. Windows are averaged within
+person before pooling people. A paired draw includes all conditions for the same units.
+
+\paragraph{Training.}
+A single-layer ConvLSTM uses 32 hidden channels and $3\times3$ gates with recurrent decoding.
+SimVP-Lite encodes each observation with two stride-two layers of widths 8 and 16.
+Ten slots each hold 16 channels and one availability mask. Short inputs occupy the last two
+slots. A 48-channel mixer uses five residual blocks with dilations $(1,2,4,4,4)$.
+The output bias uses the logit of the mean pixel value over training videos.
+Learning rate is $10^{-3}$ with $\beta=(0.9,0.999)$, $\epsilon=10^{-8}$ and weight decay
+$0.01$. There is no learning rate schedule, augmentation, teacher forcing or finite gradient
+clipping. Training uses full FP32 with automatic mixed precision and TF32 disabled.
+The training environment used Python 3.12.3, PyTorch 2.8.0 with CUDA 12.8 and NumPy 2.3.2.
+Each training order concatenates independently hash-ordered epochs before grouping into
+batches of eight. Every run processes 24,000 examples. Inputs, model parameters and
+loss calculations use FP32 tensors. Automatic mixed precision is not enabled, and
+TF32 is disabled.
+
+\paragraph{Inputs, scoring and replay.}
+The primary shuffled loss averages five losses per clip. We preserve pixel-identical
+outcomes of different index permutations. The motion strategy uses the average absolute
+difference of frames 9 and 10 and defaults to two frames at equality. The flow reference
+estimates motion from these same frames. SSIM uses an $11\times11$ Gaussian window,
+standard deviation 1.5, valid support, population moments and range one.
+The numerical replay uses archived errors, model choices and motion assignments.
+It can reconstruct tables and plots without images. It does not independently establish
+the correctness of the decoder or reproduce training from raw videos. One training
+export lacked the separate terminal receipt. Its available checkpoint and error records
+were checked against the selection logs.
+
+
+\section{Why a finite shuffle may preserve ordering cues}\label{sec:five}
+Here is a post hoc counterexample to inferring $H>0$ from $E_p<B$.
+Take two equally likely clips with identical suffixes. Their prefixes contain the
+same eight distinct symbols in ascending and descending order, and the futures
+are all zeros and all ones respectively. The unordered history and the suffix have the
+same optimal risk $1/4$, so $H=0$. Apply the same five nonzero cyclic shifts to each
+prefix. The two sets of orders, even including the originals, are disjoint.
+A predictor assigning each set its correct future and predicting $1/2$ everywhere else
+has zero clean and five-shuffle error. Under uniform permutations including identity,
+the conditional target mean is $1/2$ and the predictor differs from it on 12 of $8!$
+orders. Its risk is $1/4+3/40320$. Thus $E_p<B$ under five shuffles establishes the
+empirical gap to every deterministic suffix predictor while leaving the role of
+unordered content unresolved.
+
+\paragraph{Sensitivity to individual permutations in the occlusion control.}
+We averaged the loss over clips and steps separately for each of the five original
+shuffle slots. Using $B$ rounded to 807.25 in $10^{-6}$ MSE units, the ranges of
+$B-E_p$ over single slots were approximately $107$--$136$, $233$--$246$ and
+$191$--$206$ in seed order. Each of the 31 nonempty slot subsets per seed has a positive
+gap by convexity. This rules out dependence of the sign on one of the recorded slots.
+It does not measure convergence under independently redrawn permutations.
+\clearpage
+
+\section{From selection to new samples}\label{sec:paths}
+\input{tables/transfer}
+\input{tables/charges}
+Table~\ref{tab:transfer} follows the two fitted models across splits. The same-split gap $D$ and
+the loss from transferring a choice answer different questions.
+\paragraph{A lower bound for one threshold on these six observed pairs.}
+For each SimVP-Lite setting $i$ let $s_i=S_{\rm sel}/C$, $g_i=G_{\rm test}/E_{2,\rm test}$
+and assign long if $s_i>t$. Sort by $s_i$. The first three are KTH with $g_i>0$.
+The last three are Moving MNIST with $g_i<0$. Each of the first three switches from correct
+to incorrect as $t$ increases. Each of the last three switches from incorrect to correct.
+For an error the excess normalized by the short risk equals $|g_i|$. Its sum therefore
+increases and then decreases. The minimum occurs at one of the two constant decisions.
+The mean excess over the six, assigning equal weight to each pair, is bounded below by
+\[
+ \frac16\min\left\{\sum_{i=1}^3g_i,\ -\sum_{i=4}^6 g_i\right\}\simeq 0.04666.
+\]
+In increasing cutoff order the mistake counts are $3,4,5,6,5,4,3$.
+For a negative control, replace $s_i$ by selection copy risk alone. The risks are
+$0.002731$ on KTH and $0.048876$ on Moving MNIST. Equal scores move together, leaving
+three partitions with $3,6,3$ mistakes and the same minimum excess. All six clean gains
+on independent development were positive. A reversal on Moving MNIST suffices to
+produce both lower bounds, without a shuffle-specific ranking defect.
+
+\paragraph{Interpreting charges.}
+Table~\ref{tab:charges} applies $c$ to both selection and scoring.
+Changing the chosen window can create a jump in excess. A zero means the rule matches
+the cheaper fixed choice up to rounding. Grid values are descriptive.
+
+\clearpage
+
+\section{Metric and horizon checks}\label{sec:checks}
+\input{tables/metrics}
+\input{tables/actions}
+For KTH SimVP-Lite all 18 action-by-seed gains are positive
+(Table~\ref{tab:actions}). This check reuses the same people. It does not
+create additional independent subjects.
+The $36.87\%$ on Moving MNIST averages three relative increases.
+A ratio of mean risks in Table~\ref{tab:metrics} gives a different number.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/intervention-check.pdf}
+\caption{Intervention sensitivity. Reversal and filling preserve the same
+two-frame suffix. All interventions use the same trained long checkpoint
+within a setting. Percentages use the same short risk in each row.}
+\label{fig:ablation}
+\end{figure}
+
+\clearpage
+\section{Which choices survive reselection?}\label{sec:split}
+\input{tables/budget}
+\input{tables/heldout-policy}
+
+\paragraph{Separating the two uses of selection data.}
+For each KTH omission, use three people to select the two checkpoints over all 21 steps,
+then evaluate the signals and the copy denominator either on those same three or
+on the omitted person alone. Only three short checkpoints changed, all for SimVP-Lite,
+seed 2026. No long checkpoint changed, so each original shuffled prediction still applies.
+Clean gains use the stored candidate evaluation. The shuffle contrast uses its own matched
+clean repeat. Substituting the candidate clean long risk left every shuffle decision unchanged.
+
+For SimVP-Lite, out of twelve comparisons, shuffling chose long zero times on the three
+and zero times on the fourth. Direct comparison did so twelve and eleven times,
+respectively. On the fourth person the gains ranged from $4.72\%$ to $19.85\%$ of the omitted
+person's copy risk, all positive. For ConvLSTM the respective counts were seven and
+seven for shuffling, twelve and eleven for direct comparison. The two sevens conceal ten changes in the shuffle choice, five in each direction. Only two comparisons selected long both times. These are overlapping
+folds of four people. No reselected pair was rescored on test subjects.
+
+\clearpage
+\section{New local clips and the speed intervention}\label{sec:paired}
+\input{tables/speed}
+\paragraph{Selection without outcomes.}
+For the local development pool we continued the original indexed generator from index 128,
+taking the first 512 admissible clips through index 4,223. We excluded any previously used
+digit-image digest or individual rounded track, including all 640 original generated clips.
+Each clip superimposes two $28\times28$ digits by pixelwise maximum on a black canvas.
+The fresh set A was frozen without regard to eligibility for the second speed. We checked
+its members in order, then continued from index 4,224 until 512 eligible pairs accumulated.
+Both digits' tracks at both speeds had to be valid and distinct from prior tracks, apart
+from deliberate reuse of a pair's own original clip. We scored 1,503 distinct clips
+from 991 groups. The two analyses share 33 clips and are never pooled.
+
+\paragraph{What the speed restriction implies.}
+On each axis let $a$ be the initial coordinate in quarter pixels and $v$ the original
+integer velocity. For frame $j=0,\ldots,19$, the two coordinates before rendering are
+$a+jv$ and $a+2jv$. Rounding by $\lfloor(u+2)/4\rfloor$ must give a position between
+0 and 36. Thus $-2\le u\le145$ and the doubled trajectory needs $38|v|\le147$.
+In fact all 2,048 original velocity components in the paired set satisfy $|v|\le3$.
+The doubled components remain within the generator's nominal bound of six.
+This experiment changes sampling along eligible slow paths. It does not probe an
+arbitrary increase in speed or introduce bounces.
+
+The faster input at index $j$ equals the original frame at $2j$ for $j=0,\ldots,9$.
+Some faster inputs therefore coincide with slower targets. Each invocation received
+only its own history. We reset state and verified identical predictions after reversing
+condition order. The ten targets are shared between windows within a speed, and change
+across speeds.
+
+\paragraph{Aggregation.}
+For each group we averaged the three seed gains, differenced speeds within groups,
+then averaged groups. We resampled 512 groups with replacement 20,000 times per roster,
+using PCG64 seeds 41001 and 41002. All models, seeds and applicable speeds travel
+together. The four primary SimVP-Lite quantities use the 0.00625 and 0.99375 quantiles
+with linear interpolation. Greedy exclusion induces dependence. These intervals describe
+sensitivity to reweighting a fixed roster without a population coverage guarantee.
+The locked reversal criterion required two complete rosters, lower endpoints above zero for
+A and P1, upper endpoints below zero for P2 and $\Delta$, and each of the three seeds
+matching all four directions. P2 was positive in all three seeds with both endpoints
+above zero. Thus we observed attenuation and failed the reversal criterion.
+
+\section{Training and forward timings}\label{sec:timing}
+
+With the long checkpoint fixed, median short-run times at 150, 300, 750, 1,500 and 3,000 updates
+were 8.92, 17.13, 41.85, 82.43 and 161.43 seconds across twelve training runs, including periodic
+selection. These times omit a separate restart or shuffle probe. We timed synchronized forward calls
+on one RTX 4090 D, in fixed order with batches of eight, including first batches and host call
+overheads but excluding decoding, transfers, scoring and export. One minus the ratio of median
+clean short to long batch time ranged from $23.28\%$ to $30.61\%$ for ConvLSTM and
+$-8.98\%$ to $-3.38\%$ for SimVP-Lite across six pairs each. Summing all timed clean batches within each pair instead, savings ranged from
+$20.58\%$ to $30.64\%$ for ConvLSTM and $-11.36\%$ to $-3.23\%$ for SimVP-Lite.
+These original logs cover forward calls only. Appendix~\ref{sec:costdetail} adds a paired timing study.
+\clearpage
+\input{implementation}
+
+\section{Standard-forecaster replication on a frozen development roster}\label{sec:g5-standard}
+
+To address the concern that the main selection result might depend on the lightweight
+SimVP-Lite fits, we trained an audited SimVPv2 gSTA-based adapter on the same two public
+benchmarks. The matrix used two input windows, three training seeds and 3,000 updates,
+with a model checkpoint every 150 updates. The two windows do not have equal parameter
+counts: KTH has 7,581,505 and 15,632,961 parameters, while Moving MNIST has
+38,456,065 and 46,769,665. The comparison is therefore a context-and-implementation
+comparison, not a pure causal context intervention.
+
+The selection decision was frozen before reading the public-v2 development roster. We
+evaluated three policies: the five-permutation shuffle rule with its locked 5\% threshold,
+a 150-update clean screen, and a direct clean comparison using the best select checkpoint.
+The assess cache was bound by exact shape, dtype, range, canonical pixel hashes and
+roster hashes. The author test cache was not opened. Table~\ref{tab:g5-standard-heldout}
+reports the unit-aware regret and a seed-level descriptive interval. KTH reproduces proxy excess loss in the opposite direction from the original missed-gain case: shuffle chose the ten-frame model in all three seeds, whereas direct clean chose the two-frame model in all three. Moving MNIST shows a smaller, uncertain
+positive regret: both shuffle and direct clean chose ten frames in all three seeds, while
+the unit bootstrap interval included zero.
+
+The clean$_{150}$ policy uses a different checkpoint family and is included as a
+matched-update diagnostic, not as an equal-wall-clock or equal-FLOP comparison. KTH
+has four development people, and Moving MNIST uses the 63 frozen development clips, so
+the intervals should not be read as population guarantees. These results strengthen the
+conditional standard-model evidence while leaving additional forecasters and the author
+test evaluation open.
+
+\input{tables/g5-standard-heldout}
+\input{tables/g5-fixed-five-shuffles}
+\input{tables/g5-boundary-speed}
+Threshold sensitivity is shown in Table~\ref{tab:threshold-sensitivity}. The 0\% and 2\% rules select the long window in all twelve original settings, while the locked 5\% rule selects it in nine and the 10\% rule in six. These are post-hoc sensitivity calculations over archived decisions; they do not calibrate a threshold or establish a transferable optimum.
+\input{tables/g7-thresholds}
+\paragraph{Fresh permutation stability audit for the standard forecaster.}
+Using the corrected 3,000-update SimVPv2-gSTA checkpoints, we generated 20 independent draw sets for each of six dataset--seed cases. Each draw contains five distinct nonidentity permutations, and the same draw set is reused for every selection unit. The 5\% rule selected ten frames in all 120 draws. Ratios stayed above threshold in every case (Table~\ref{tab:g7-permutation}). This is a conditional selection-set stability audit, not a population reliability estimate or a prospective held-out policy comparison.
+\input{tables/g7-permutation}
+
+\paragraph{Fresh permutation stability audit.}
+The historical five-slot table above uses the original recorded slots. We also
+performed a bounded fresh-draw audit using the archived KTH ConvLSTM fits only.
+For each of the three training seeds, PCG64 seed 20261229 generated 20
+independent draw sets, each containing five distinct nonidentity permutations
+of prefix frames 0--7. The same locked rule, $S>0.05C$, was applied to every
+draw on the KTH select roster. Long-window frequencies were 11/20, 9/20 and
+15/20 for seeds 2024, 2025 and 2026. The observed $S/C$ range over all 60
+draws was 3.31--6.57\%. These numbers are a bounded stability audit, rather
+than a population reliability estimate. They show that the operational rule
+can change its action under fresh permutations when the fitted signal lies
+near its threshold. The raw draw table and the exact protocol are included in
+\texttt{results/public\_probe\_multiseed/fresh-permutation-kth-20261229}.
+\section{Capacity sensitivity audit}
+The earlier capacity-matched archive was generated from the author-test cache because
+the input binding was copied from the formal test cache. Its numbers and archive are
+preserved in the repository with an erratum, but they are excluded from the paper.
+G9 now includes a parameter-matched follow-up on the frozen UCF101 train,
+selection, and assessment boundary. The short adapter uses $h_T=380$ with
+15,608,273 parameters and the long adapter uses $h_T=256$ with 15,632,961
+parameters, a relative gap of 0.158\%. Both use the same optimizer, batch size,
+training-order construction, seeds, 3,000-update cap, checkpoint schedule, and
+303-clip assessment roster. The shuffle screen selected short and clean-150
+selected long for all three seeds. The evidence files are in
+\texttt{g9-evidence/capacity/} and the summary is
+\texttt{g9-evidence/G9-capacity-summary.md}. This follow-up reduces the
+parameter-count confound for this roster. It is not a second cohort or a
+universal policy test, and initialization and optimization paths remain part of
+the protocol.
+\section{UCF101 prospective provenance and intervals}\label{sec:ucf101-provenance}
+The final G11 analysis uses a decoder-eligible UCF101 roster with 101
+selection clips and 101 disjoint assessment clips, one per action in each
+cohort. The training cohort and capacity-matched checkpoints are reused, so
+this is an independent selection-to-assessment cohort test conditional on
+fixed fits. The roster is hash-separated from historical accessed names by
+source name and digest. A decoder-only scan over five unused source groups
+rejected eleven candidates for frame-count or timestamp inconsistencies. Those
+failures are retained in the evidence bundle. The final roster uses the first
+two candidates per action that pass CRC, geometry, timestamp, suffix-alignment,
+and 20-frame checks. The eligibility rule is independent of model scores.
+
+The final analysis uses the same gSTA forecaster for windows two and ten, seeds
+2024, 2025 and 2026, 3,000 updates and checkpoints every 150 updates. Before
+opening assessment, five policies were frozen: always-short, always-long,
+shuffle, clean-pilot-same-stage, and prefix-fill. Selection is global per seed,
+and the wall-clock cap is 20 seconds. All three selection runs passed with
+5.90, 3.39 and 3.42 seconds. Shuffle selected short for all seeds. Clean pilot
+selected long for seed 2024 and short for seeds 2025 and 2026. Prefix-fill
+selected short for seed 2024 and long for the other two.
+
+The 303 action--seed assessment rows give mean MSE 0.007237 for always-short,
+0.007139 for always-long, 0.007237 for shuffle, 0.007293 for clean pilot and
+0.007083 for prefix-fill. Relative to always-long, the action-bootstrap 95\%
+intervals for shuffle, clean pilot and prefix-fill are respectively
+$[-2.08,4.37]\times10^{-4}$, $[-0.39,3.66]\times10^{-4}$ and
+$[-1.83,0.82]\times10^{-4}$. These intervals condition on the fitted
+checkpoints and roster. Prefix-fill has a favorable point estimate, but the
+interval crosses zero. The result is a conditional policy boundary and does
+not establish an adaptive-policy advantage.
+
+The earlier G8--G10 tables remain as historical diagnostics of the original
+roster and cost rule. They are not pooled with G11 and do not override the
+final independent selection-to-assessment result. The earlier flow-residual
+endpoint check is retained only as an engineering diagnostic and does not
+support a universal context claim.
+\section{Strict fresh Moving MNIST transfer check}\label{sec:g6-fresh}
+The G6 protocol freezes the source-instance roster before reading its pixels. The roster contains 256 new development units. It excludes the B3 split, G4 assignments, historical source-image digests, source pairs, trajectories and boundary ranges. A post-render hash audit finds zero intersections with the F2-A author whole, tail or future hashes, the B3 split, and G4 whole hashes. This establishes content-level separation; label pairs may repeat because the development partition has a finite set of admissible combinations.
+
+The decision stage uses only the public train/select bundle and the corrected standard-forecaster archive. The locked five-shuffle screen uses the 3,000-update long model. The clean-150 screen compares the 150-update short and long checkpoints, freezes the selected window, and evaluates that window with its corresponding 3,000-update checkpoint on the fresh roster. At both zero and 5\% thresholds, shuffle selected the long window for all three seeds. Clean-150 selected short for seed 2024 and long for seeds 2025 and 2026. Table~\ref{tab:g6-fresh-transfer} separates aggregate fixed-window regret from per-sample oracle regret.
+
+\input{tables/g6-fresh-transfer}
+\begin{figure}[t]
+\centering
+\includegraphics[width=.88\linewidth]{figures/g6-fresh-transfer.pdf}
+\caption{Fresh Moving MNIST transfer errors under the frozen policies. The policy screen is performed on public select data, then the selected 3,000-update checkpoint is evaluated on 256 new units.}
+\label{fig:g6-fresh-transfer}
+\end{figure}
+
+The shuffle and always-long policies coincide on all three seeds and have zero aggregate fixed-window regret on this roster. We do not report an always-short row because that counterfactual was not stored in the frozen G6 output; the table therefore does not claim to exhaust every fixed-window baseline. Clean-150 incurs 0.01620 regret for seed 2024 and zero for the other two seeds. The clean pilot is infeasible under the registered wall-clock rule: the two pilot fits plus selection take 40.45, 40.64 and 40.94 seconds for seeds 2024, 2025 and 2026, while the corresponding shuffle screens take 1.11, 0.61 and 0.59 seconds. The result strengthens the claim that a clean screen can be more informative but costlier, while leaving the ranking conditional on this benchmark and forecaster. The matched-cost replay in the main text is retrospective and reports only measured fit and forward subroutines. It excludes decoding, model loading, warm-up and export, so its seconds are not an end-to-end deployment guarantee.
+
+\input{followup}
+
+
+
+\input{tables/ucf101-window}
+\begin{figure}[t]
+\centering
+\includegraphics[width=.88\linewidth]{figures/ucf101-window-difference.pdf}
+\caption{UCF101 context effect on the frozen evaluation roster. Bars show seed-specific endpoint differences and the seed-aware descriptive interval.}
+\label{fig:ucf101-window-supplement}
+\end{figure}
+
+
+
+
+
+
+
+
+
+
+
+

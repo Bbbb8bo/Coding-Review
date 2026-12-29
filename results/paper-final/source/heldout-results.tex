@@ -1,0 +1,128 @@
+\subsection{Held-out tests of frozen choices}
+\label{sec:heldout-interpretation}
+
+\paragraph{What was known before testing?}
+We had seen selection outcomes and the independent development
+assessment before fixing the test predictions. Selection had
+already fixed all twelve choices. In particular, the
+$5\%$ rule chose short for SimVP-Lite on KTH in each seed. The
+primary prediction concerned the consequence on new people. We
+expected positive excess MSE in each of the three seeds. The secondary
+prediction concerned the sign of $D$ measured entirely on each test
+set for SimVP-Lite, positive on Moving MNIST and negative on KTH.
+Seed 2024 informed development. Seeds 2025 and 2026 repeated training.
+The three seeds share evaluation units and frozen permutations.
+
+\paragraph{KTH exposes a missed gain.}
+For SimVP-Lite, selection shuffle damage was $3.31\%$, $3.36\%$ and
+$2.73\%$ of selection copy MSE $C$. All fell below the locked threshold.
+On the nine test people, the ten-frame model reduced short-model MSE by
+$7.33\%$, $6.69\%$ and $13.97\%$, with a mean of $9.33\%$
+(SD $4.03$ points). All nine people
+had positive mean gains in each seed. With $C$ as denominator, the
+gains were $5.94\%$, $5.36\%$ and $12.21\%$.
+A post hoc comparison of both clean selection risks would have chosen
+long in all three cases, even when requiring a gain above $5\%$ of $C$.
+That reference requires fitting the short model as well.
+
+\paragraph{A different failure on Moving MNIST.}
+For SimVP-Lite, both the shuffle rule and the direct comparison chose
+long in all three seeds. The long model also had lower overall MSE on
+the 63 independent development clips in each seed. On the author's
+test videos the ten-frame model incurred $47.61\%$, $43.30\%$ and
+$19.69\%$ higher MSE relative to the corresponding short model.
+The mean of these ratios was $36.87\%$ with a sample standard
+deviation of $15.03$ percentage points. The paired 95\% intervals for the
+three relative increases were $[47.07,48.12]\%$, $[42.85,43.74]\%$
+and $[19.30,20.08]\%$, conditional on the fits.
+A post hoc count found that of 10,000 videos, 8,478
+favored short in all seeds, 22 favored long in all seeds and 1,500
+had mixed directions. The choice failed to transfer even with direct
+selection gains. On common test clips, $S>0$ and $G<0$ in each
+seed. The long model lost to optical flow in all three seeds and even
+to copying by $1.537$ and $2.009$ in $10^{-3}$ MSE units in the
+first two. These controls raise a question about the quality of the fit.
+The split reversal leaves fitting and domain shift entangled.
+
+\paragraph{Does either rule improve on a fixed window?}
+Table~\ref{tab:choices} scores all choices without a surcharge.
+The shuffle rule matched always-long nine times and lost three
+times, all on KTH SimVP-Lite. It picked the worse window seven
+times, versus four for always-long and eight for always-short.
+Direct comparison picked ten frames in every case. Averaging
+the normalized excess over settings gives $11.82\%$ for shuffling
+and $9.48\%$ for both direct comparison and always-long.
+The difference comes entirely from the three missed KTH gains.
+Table~\ref{tab:heldout-policy} also reports absolute risks and the per-clip motion rule. These counts describe twelve decisions on two datasets. They are conditional on the frozen fits and rosters, and they do not measure variation over a new selection cohort.
+The $2\%$ variant always picked ten frames, while the $10\%$
+variant made ten errors. On Moving MNIST ConvLSTM in 2026,
+test $S$ and $G$ even differed in sign although the frozen
+choice was correct.
+
+\paragraph{Separating checkpoint selection from the signal.}
+In a first post hoc KTH check, we reselected both checkpoints on
+three of the four selection people and computed the signals and
+$C$ on the fourth alone. Across four omissions and three seeds,
+the shuffle rule still picked two frames for SimVP-Lite in all
+twelve cases. Direct comparison picked ten in eleven.
+For ConvLSTM, the shuffle choice differed between the three
+and the fourth in ten of twelve comparisons, despite identical
+counts of long choices. The folds reuse people and cannot estimate
+variability over new training cohorts (Appendix~\ref{sec:split}).
+
+\paragraph{Other interventions and forecasters.}
+Each of the five shuffle slots preserved the sign of test $D$
+in all twelve settings. Reversing the prefix changed it in four
+and filling it changed it in eight (Figure~\ref{fig:ablation}).
+Two-frame optical flow beat all twelve fixed neural fits on KTH.
+On Moving MNIST, MAE and SSIM favored the short ConvLSTM in
+2025 and 2026 despite a clean MSE advantage for long.
+
+\paragraph{Historical UCF101 engineering check.}
+We then evaluated the same context comparison on a frozen roster of
+694 UCF101 clips from 101 actions using a lightweight flow-residual
+predictor. The endpoint MSE difference, defined as ten-frame minus
+two-frame error, was $+0.000230$, $-0.000008$ and $+0.000143$ for
+seeds 2024, 2025 and 2026. The mean was $+0.000122$ with a seed-aware
+descriptive interval of $[-0.000007,0.000248]$ (Table~\ref{tab:ucf101-window}).
+The selection-best checkpoint analysis gave a mean difference of
+$+0.000063$ with interval $[0.000001,0.000134]$.
+
+This historical flow-residual check is separate from the prospective same-forecaster policy test in Section~\ref{sec:g8-prospective}. It does not establish that two frames are universally better.
+The endpoint interval includes zero, and the selection-best result is
+conditional on the recorded checkpoint choices. The metrics record the
+selected step and checkpoint hashes, but not the selection-set scores
+needed to call that secondary estimate unbiased. The decoder-bound
+reindex and the FFmpeg version are part of the UCF101 protocol. Figure~\ref{fig:ucf101-window-supplement}
+shows the seed-specific effects and the seed-aware interval without
+treating the 303 seed--action cells as independent training runs.
+
+\paragraph{A standard-forecaster replication on the frozen development roster.}
+To test whether the diagnostic depended on SimVP-Lite, we trained an audited
+SimVPv2 gSTA-based adapter on KTH and Moving MNIST with both windows, three
+seeds and 3,000 updates. Evaluation used the frozen public-v2 development
+roster, with 1,634 KTH windows from four people and 63 Moving MNIST clips.
+The author test cache was not opened for this replication. On KTH, shuffle selected ten frames in all three seeds, whereas direct clean selected two. The aggregate point regret of direct clean is therefore zero in all three seeds because its development gain is negative. Its positive entries in Table~\ref{tab:g5-standard-per-seed} are per-sample oracle regret, not point regret. The shuffle policy has positive point and oracle regret. This is proxy excess loss in the opposite direction from the original SimVP-Lite missed-gain case, whose shuffle rule selected two. On Moving MNIST both
+policies selected ten frames in all three seeds. On KTH, the mean aggregate
+point regret was $0.00017289$ for shuffle and zero for direct clean. The
+corresponding mean per-sample oracle regrets were $0.00023221$ and
+$0.00006301$, respectively. On Moving MNIST both policies had mean
+per-sample oracle regret $0.00010222$, and the unit bootstrap interval
+included zero. These are distinct summaries. This is conditional evidence for the
+audited adapter and fixed budgets. The two windows have unequal parameter
+counts, so it does not support an equal-capacity or universal forecaster claim.
+
+A strict fresh Moving MNIST transfer check with a hash-separated 256-unit roster is reported in Appendix~\ref{sec:g6-fresh}. It confirms the cost distinction while remaining conditional on this benchmark and forecaster.
+
+\input{tables/g5-standard-per-seed}
+\input{tables/g5-cost-summary}
+
+\paragraph{Prospective UCF101 policy test.}
+The locked policy experiment on the decoder-eligible 303-clip roster is reported in Section~\ref{sec:g8-prospective}, with provenance and action-bootstrap details in Appendix~\ref{sec:ucf101-provenance}. It uses the same gSTA forecaster for both windows and is therefore a stronger policy test than the historical flow-residual endpoint check, while remaining conditional on the registered roster, seeds and cost rule.
+
+
+
+
+
+
+
