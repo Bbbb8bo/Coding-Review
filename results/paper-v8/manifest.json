@@ -1,0 +1,52 @@
+{
+  "schema": "G8-paper-v8-manifest",
+  "pdf": {
+    "path": "paper-v8.pdf",
+    "sha256": "210ab6d6f0272786b0c7ea055104481af17ecd9ce4ecda917c16e2eb33807726",
+    "bytes": 262857
+  },
+  "sources": [
+    {
+      "path": "main.tex",
+      "sha256": "58ea9bd124c0664d18f609ef09b33a0ff6a7e685952fc9e56ea0d210a040d28a",
+      "bytes": 4631
+    },
+    {
+      "path": "introduction.tex",
+      "sha256": "f247ef255e84ca6fef24723132f8b14dc698bab591cfbc871355c3849af08d6f",
+      "bytes": 2823
+    },
+    {
+      "path": "g8-prospective.tex",
+      "sha256": "cc15e72409ec789858e3ffefa7004eabcabcd30e92d2bc7e0ef6e578ce14204b",
+      "bytes": 5007
+    },
+    {
+      "path": "heldout-results-main.tex",
+      "sha256": "211494f093f7d1169fcebcac3e10bc400ad7fe07a15556a158c0d0db31f96811",
+      "bytes": 2512
+    },
+    {
+      "path": "heldout-results.tex",
+      "sha256": "4ccf40640e6766ecc1e257fa3a2fa5c5aa076ff7af615692b53ff977ba2ac4fd",
+      "bytes": 8282
+    },
+    {
+      "path": "benchmark-design.tex",
+      "sha256": "58bbed015343b6f58a945fe5bd9b98b274fef300cb5e19c92b51fbf150ee5ea6",
+      "bytes": 4983
+    },
+    {
+      "path": "supplement.tex",
+      "sha256": "9a0d711be0260288e0067b0d6c0e24485cef9d5a4794dbfafffaab7759ca94fe",
+      "bytes": 26633
+    },
+    {
+      "path": "g8-prospective-results.md",
+      "sha256": "07c2783b03cb00927f4adcc3e030402e1752dfdc49037a16357acc8955a4bb23",
+      "bytes": 3224
+    }
+  ],
+  "compiled_with": "tectonic",
+  "generated_utc": "2026-12-29T12:09:23.6704291Z"
+}

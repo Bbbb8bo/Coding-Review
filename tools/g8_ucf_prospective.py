@@ -177,10 +177,12 @@ def evaluate(args):
     output=Path(args.output).resolve(); need(not output.exists(),"evaluation output exists"); output.mkdir(parents=True)
     device=torch.device(args.device); config_sha=freeze["config_sha256"]; decisions={int(x["seed"]):x for x in freeze["decisions"]}; units=[r["unit"] for r in test_rows]
     motion=np.abs(np.diff(np.asarray(test_frames)[:,:10],axis=1)).mean(axis=(1,2,3,4)); lo,hi=freeze["motion_cutpoints"]; strata=["low" if x<lo else "high" if x>=hi else "middle" for x in motion]
-    step_rows=[]; clip_rows=[]; action_rows=[]; costs=[]; cis=[]
+    step_rows=[]; clip_rows=[]; action_rows=[]; costs=[]; cis=[]; inference_timing={}
     for seed in SEEDS:
         short=load_checkpoint(Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,3000); long=load_checkpoint(Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,3000)
-        errors={2:score(short,test_frames,2,device),10:score(long,test_frames,10,device)}; fixed_oracle=min(unit_mean(errors[2].mean(axis=1),units),unit_mean(errors[10].mean(axis=1),units)); chosen_windows={"always-short":2,"always-long":10,"locked-5-shuffle":int(decisions[seed]["shuffle_window"]),"clean-150-pilot":int(decisions[seed]["clean_pilot_window"])}
+        t_short=time.perf_counter(); short_errors=score(short,test_frames,2,device); short_inference_s=time.perf_counter()-t_short
+        t_long=time.perf_counter(); long_errors=score(long,test_frames,10,device); long_inference_s=time.perf_counter()-t_long
+        errors={2:short_errors,10:long_errors}; inference_timing[seed]={"short_s":float(short_inference_s),"long_s":float(long_inference_s),"total_s":float(short_inference_s+long_inference_s)}; fixed_oracle=min(unit_mean(errors[2].mean(axis=1),units),unit_mean(errors[10].mean(axis=1),units)); chosen_windows={"always-short":2,"always-long":10,"locked-5-shuffle":int(decisions[seed]["shuffle_window"]),"clean-150-pilot":int(decisions[seed]["clean_pilot_window"])}
         for policy,window in chosen_windows.items():
             chosen=errors[window]; clip_mean=chosen.mean(axis=1); clip_oracle=np.minimum(errors[2].mean(axis=1),errors[10].mean(axis=1)); aggregate=unit_mean(clip_mean,units); aggregate_regret=aggregate-fixed_oracle; per_clip=float(np.mean(clip_mean-clip_oracle))
             for i,row in enumerate(test_rows):
@@ -190,10 +192,16 @@ def evaluate(args):
             for action in sorted(set(units)):
                 idx=[i for i,u in enumerate(units) if u==action]; reg=float(np.mean(clip_mean[idx]-clip_oracle[idx])); action_values.append(reg); action_rows.append({"seed":seed,"policy":policy,"action":action,"sample_count":len(idx),"mse":float(np.mean(clip_mean[idx])),"clip_oracle_regret":reg})
             mean,low,high=bootstrap(action_values,8000+seed+len(policy)); cis.append({"seed":seed,"policy":policy,"bootstrap_unit":"action","mean_regret":mean,"lo":low,"hi":high,"aggregate_point_regret":aggregate_regret,"per_clip_oracle_regret":per_clip})
-            costs.append({"seed":seed,"policy":policy,"budget":"matched-update","training_updates":UPDATES,"screen_s":0.0 if policy.startswith("always") else float(decisions[seed]["shuffle_screen_s"] if policy=="locked-5-shuffle" else decisions[seed]["clean_pilot_screen_s"]),"wall_clock_feasible":True})
-            costs.append({"seed":seed,"policy":policy,"budget":"matched-wall-clock","training_updates":UPDATES,"screen_s":0.0 if policy.startswith("always") else float(decisions[seed]["shuffle_screen_s"] if policy=="locked-5-shuffle" else decisions[seed]["clean_pilot_screen_s"]),"wall_clock_feasible":bool(policy!="clean-150-pilot" or decisions[seed]["wall_clock_feasible"])})
+            screen_s=0.0 if policy.startswith("always") else float(decisions[seed]["shuffle_screen_s"] if policy=="locked-5-shuffle" else decisions[seed]["clean_pilot_screen_s"])
+            train_s=0.0
+            for w in (2,10):
+                run_path=Path(args.runs_root)/f"seed{seed}-w{w}"/"run.json"
+                if run_path.is_file(): train_s += float(json.loads(run_path.read_text(encoding="utf-8")).get("elapsed_s",0.0))
+            timing=inference_timing[seed]
+            costs.append({"seed":seed,"policy":policy,"budget":"matched-update","training_updates":UPDATES,"training_s":train_s,"screen_s":screen_s,"assessment_inference_s":timing["total_s"],"assessment_inference_short_s":timing["short_s"],"assessment_inference_long_s":timing["long_s"],"wall_clock_feasible":True})
+            costs.append({"seed":seed,"policy":policy,"budget":"matched-wall-clock","training_updates":UPDATES,"training_s":train_s,"screen_s":screen_s,"assessment_inference_s":timing["total_s"],"assessment_inference_short_s":timing["short_s"],"assessment_inference_long_s":timing["long_s"],"wall_clock_feasible":bool(policy!="clean-150-pilot" or decisions[seed]["wall_clock_feasible"])})
     write_csv(output/"evaluation-metrics-step.csv",step_rows); write_csv(output/"evaluation-metrics-clip.csv",clip_rows); write_csv(output/"evaluation-metrics-action.csv",action_rows); write_csv(output/"bootstrap-ci.csv",cis); write_csv(output/"policy-costs.csv",costs)
-    result={"schema":"g8_ucf101_prospective_evaluation_v1","status":"ok","freeze_sha256":sha_file(freeze_path),"test_cache":test_hash,"row_count":len(test_rows),"action_count":len(set(units)),"files":{p.name:sha_file(p) for p in output.iterdir() if p.is_file()}}
+    result={"schema":"g8_ucf101_prospective_evaluation_v2","status":"ok","freeze_sha256":sha_file(freeze_path),"test_cache":test_hash,"row_count":len(test_rows),"action_count":len(set(units)),"assessment_inference_s":inference_timing,"files":{p.name:sha_file(p) for p in output.iterdir() if p.is_file()}}
     write_json(output/"run.json",result); print(json.dumps({"status":"ok","rows":len(test_rows),"output":str(output)},sort_keys=True))
 
 def train(args):

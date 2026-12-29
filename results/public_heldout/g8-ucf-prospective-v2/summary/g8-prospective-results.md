@@ -52,3 +52,9 @@ This report uses the v2 decoder-eligible roster. The policy freeze was completed
 ## Interpretation
 
 The registered shuffle policy selected the short window for all three seeds. The clean 150-update pilot selected the long window for all three seeds. The assessment outcomes vary by seed, so the result is a prospective failure/sensitivity demonstration rather than a universal ranking of context windows. The clean pilot exceeded the shuffle screen under the registered wall-clock rule for every seed, so the wall-clock track is marked infeasible. Fixed-window and per-clip oracle regret are reported separately.
+
+## Cost evidence update
+
+The v2 evaluation output records final training seconds and assessment inference seconds for both windows in `policy-costs.csv`. The registered wall-clock feasibility decision remains based on pre-assessment screen-calibration timing. It is therefore a screen-budget result under the declared device and 5% tolerance, not a universal end-to-end runtime claim.
+
+The short and long UCF101 adapters have different parameter counts, approximately 7.58M and 15.63M. The policy comparison is consequently conditional on the declared adapter family and input-window implementation.
