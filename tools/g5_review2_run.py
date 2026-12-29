@@ -96,8 +96,10 @@ def ensure_pilot(data_root, runs_root, train, select, seed, device):
     started = time.perf_counter()
     result = train_case(spec, train, select, order, out, device, interval=25, checkpoint_mode="compact")
     payload = {"schema": "g5_review2_pilot25_v1", "status": "ok", "seed": seed,
-               "window": 2, "updates": 25, "elapsed_s": time.perf_counter() - started,
-               "result": result}
+               "window": 2, "updates": 25,
+               "split_manifest_sha256": result["binding"]["spec"]["manifest_sha256"],
+               "config_sha256": result["binding"]["spec"]["config_sha256"],
+               "elapsed_s": time.perf_counter() - started, "result": result}
     (out / "run.json").write_text(json.dumps(payload, sort_keys=True, separators=(",", ":")))
     return payload
 
