@@ -143,7 +143,7 @@ def main():
         shuffle_seconds = time.perf_counter() - shuffle_start
         shuffled = np.stack(shuffle_values, axis=1)
         copy = np.repeat(select_frames[:, 9:10], 10, axis=1)
-        copy_mse = (copy.astype(np.float64) - target.astype(np.float64)).square().mean((1, 2, 3, 4))
+        copy_mse = ((copy.astype(np.float64) - target.astype(np.float64)) ** 2).mean((1, 2, 3, 4))
         units = [row["unit"] for row in select_rows]
         signal = unit_mean(shuffled.mean(axis=1), units) - unit_mean(clean_long, units)
         threshold = .05 * unit_mean(copy_mse, units)
