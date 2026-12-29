@@ -1,0 +1,16 @@
+{
+  "schema": "g5_paper_revision_evidence_v5",
+  "pdf": {
+    "path": "D:/coding review/management/acceptance/G5-review-round2-plan/G5-review2-paper-20261230-v5.pdf",
+    "sha256": "73FE11BD1F89DC414EA356CB7CF6EBB90D88FF352E42D893EE4019991E5C9C6F",
+    "pages": 23,
+    "change": "clarify aggregate point regret versus per-sample oracle regret in heldout-results.tex"
+  },
+  "source_zip_sha256": "BF0ECC9F54E7B2CCC79FEBE5A5D81D6CD896D47C34BDD01024D93E6EF406F4F2",
+  "review_trigger": "PaperReview latest review requested explicit separation of point and oracle regret",
+  "limitations": [
+    "fresh permutation audit remains selection-only",
+    "matched-cost replay remains retrospective",
+    "prospective untouched-roster policy comparison is still absent"
+  ]
+}
