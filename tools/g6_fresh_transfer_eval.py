@@ -121,9 +121,9 @@ def main():
  for d in decisions:
   seed=d['seed']; errors={w:score(models[seed,w],fresh,w,device) for w in WINDOWS}
   for policy,w in [("locked-5-shuffle-0",d['shuffle_choose_window_0']),("locked-5-shuffle-5pct",d['shuffle_choose_window_5pct']),("clean-150-pilot",d['clean150_choose_window']),("always-long",10)]:
-   rows.append(make_row(seed,policy,"matched-update",w,w,errors,fresh_units,d['screen_s'],d['pilot_s'],d['shuffle_s'],d['clean_s'],True,"registered-update"))
+   rows.append(make_row(seed,policy,"matched-update",w,w,errors,fresh_units,d['screen_s'],d['pilot_total_s'],d['shuffle_s'],d['clean_s'],True,"registered-update"))
    if policy!="always-long":
-    rows.append(make_row(seed,policy,"matched-wall-clock",w,w,errors,fresh_units,d['screen_s'],d['pilot_s'],d['shuffle_s'],d['clean_s'],bool(d['wall_clock_feasible']),"pilot_total <= shuffle_screen + 5%"))
+    rows.append(make_row(seed,policy,"matched-wall-clock",w,w,errors,fresh_units,d['screen_s'],d['pilot_total_s'],d['shuffle_s'],d['clean_s'],bool(d['wall_clock_feasible']),"pilot_total <= shuffle_screen + 5%"))
  (out/'metrics.json').write_text(json.dumps(rows,sort_keys=True,separators=(',',':')))
  with (out/'metrics.csv').open('w',newline='') as f:
   fields=['seed','policy','budget','window','mse','fixed_window_oracle_mse','aggregate_point_regret','per_sample_oracle_regret','selected','wall_clock_feasible','screen_s','pilot_s','shuffle_s','clean_s'];w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows([{k:r[k] for k in fields} for r in rows])
