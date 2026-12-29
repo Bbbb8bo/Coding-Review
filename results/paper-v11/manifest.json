@@ -5,13 +5,13 @@
   "compiled_with": "tectonic",
   "pdf": {
     "path": "paper-v11.pdf",
-    "sha256": "bca7d0714269d28a3cf1e01cd4af3dc6dd06b64c75cae939f943adaa5cefcf36",
-    "bytes": 266985
+    "sha256": "03cf9f145ffc72c8502c5adaae0b2629ace03886715c5596df8b02e9cf1eba8c",
+    "bytes": 267062
   },
   "source_archive": {
     "path": "paper-v11-source.zip",
-    "sha256": "15a9d0e5d1b704cab86606311a01d20118cbd92613ed2bba7b173c919355135b",
-    "bytes": 952039
+    "sha256": "dcc46d0dc452f7e3171f31d9949b3d122792d19fe35e812e410feb45bde9eb5b",
+    "bytes": 952040
   },
   "source_files": [
     {
@@ -336,8 +336,8 @@
     },
     {
       "path": "main.tex",
-      "sha256": "3e7ab453e8ec7c83e4de3eab7b0a3dfae9b7529c49252cd4262be0e551a021d6",
-      "bytes": 5264
+      "sha256": "7122f38fb1ecebec79e0dc28ec44cd750b80d55007b3bfa89f222cba4465907f",
+      "bytes": 5292
     },
     {
       "path": "problem.tex",
