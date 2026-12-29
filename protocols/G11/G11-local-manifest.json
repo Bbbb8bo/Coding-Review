@@ -45,6 +45,11 @@
       "path": "pilot.toml",
       "bytes": 255,
       "sha256": "8e3f1c5a58aadc5d3714ed41b47708bb88487db8128cf487009fdd58a8fe3155"
+    },
+    {
+      "path": "G11-independent-review.md",
+      "bytes": 1715,
+      "sha256": "2f4e7c6254772eea28a812e09933261679e0352d6b22e3a0c80966e895b18607"
     }
   ],
   "status": "ok",
