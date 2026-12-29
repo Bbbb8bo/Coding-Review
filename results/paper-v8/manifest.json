@@ -7,6 +7,11 @@
   },
   "sources": [
     {
+      "path": "README.md",
+      "sha256": "05337962588c72f3be781307185dd0d38f5de1bc3a7c072aebb7ac3774a7ae96",
+      "bytes": 2279
+    },
+    {
       "path": "main.tex",
       "sha256": "58ea9bd124c0664d18f609ef09b33a0ff6a7e685952fc9e56ea0d210a040d28a",
       "bytes": 4631
@@ -48,5 +53,10 @@
     }
   ],
   "compiled_with": "tectonic",
-  "generated_utc": "2026-12-29T12:09:23.6704291Z"
+  "generated_utc": "2026-12-29T12:10:58.7946111Z",
+  "source_archive": {
+    "path": "../paper-v8-source.zip",
+    "sha256": "b28c6aebb21c15ed26a20a20817dfbff6a6c31652f9096319c04764c7f4887be",
+    "bytes": 239226
+  }
 }
