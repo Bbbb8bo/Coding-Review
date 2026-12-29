@@ -1,0 +1,161 @@
+{
+  "architecture": {
+    "adapter": "temporal_projection_and_skip_projection_when_input_length_differs",
+    "architecture_id": "simvp_v2_gsta_adapter_v1",
+    "dataset": "UCF101",
+    "input_length": 10,
+    "model": {
+      "N_S": 2,
+      "N_T": 6,
+      "drop_path": 0.2,
+      "hid_S": 64,
+      "hid_T": 256,
+      "spatio_kernel_dec": 3,
+      "spatio_kernel_enc": 3
+    },
+    "output_length": 10,
+    "parameter_count": 15632961,
+    "source_commit": "eecf8a3078f0a178dbc7b28723da20f94ce36985",
+    "source_repository": "https://github.com/chengtan9907/SimVPv2"
+  },
+  "assessment_opened": false,
+  "config_sha256": "796b2e43e86384922526340376c2e6b1154600311fbc8eeaad196c1fa771517b",
+  "dataset": "UCF101",
+  "decisions": [
+    {
+      "clean_pilot_long_mse": 0.008814751402087647,
+      "clean_pilot_screen_s": 11.33979980647564,
+      "clean_pilot_short_mse": 0.010581814154454786,
+      "clean_pilot_window": 10,
+      "copy_mse": 0.011284983936654011,
+      "pilot_updates": 150,
+      "seed": 2024,
+      "shuffle_ratio": 0.018548422919876784,
+      "shuffle_screen_s": 5.162246763706207,
+      "shuffle_signal": 0.0002093186547010746,
+      "shuffle_threshold": 0.05,
+      "shuffle_window": 2,
+      "wall_clock_feasible": false
+    },
+    {
+      "clean_pilot_long_mse": 0.008679421092532748,
+      "clean_pilot_screen_s": 10.148250751197338,
+      "clean_pilot_short_mse": 0.013385475994617918,
+      "clean_pilot_window": 10,
+      "copy_mse": 0.011284983936654011,
+      "pilot_updates": 150,
+      "seed": 2025,
+      "shuffle_ratio": 0.02633801549814761,
+      "shuffle_screen_s": 4.303971379995346,
+      "shuffle_signal": 0.00029722408181994016,
+      "shuffle_threshold": 0.05,
+      "shuffle_window": 2,
+      "wall_clock_feasible": false
+    },
+    {
+      "clean_pilot_long_mse": 0.00845187022569837,
+      "clean_pilot_screen_s": 10.22566493600607,
+      "clean_pilot_short_mse": 0.010775220292804288,
+      "clean_pilot_window": 10,
+      "copy_mse": 0.011284983936654011,
+      "pilot_updates": 150,
+      "seed": 2026,
+      "shuffle_ratio": 0.026872692967338293,
+      "shuffle_screen_s": 4.339877538383007,
+      "shuffle_signal": 0.0003032579084710479,
+      "shuffle_threshold": 0.05,
+      "shuffle_window": 2,
+      "wall_clock_feasible": false
+    }
+  ],
+  "motion_cutpoints": [
+    0.007428258657455444,
+    0.019502246752381325
+  ],
+  "policies": [
+    "always-short",
+    "always-long",
+    "locked-5-shuffle",
+    "clean-150-pilot"
+  ],
+  "schema": "g8_ucf101_prospective_freeze_v1",
+  "seeds": [
+    2024,
+    2025,
+    2026
+  ],
+  "select_cache": {
+    "frames_sha256": "98680ac43c475bdd61fa6cf92f2aaab1ee74cdcbaa8a1c51d1648d0e5f212ccf",
+    "metadata": {
+      "dtype": "float32",
+      "elapsed_s": 1040.232579447329,
+      "frames_sha256": "98680ac43c475bdd61fa6cf92f2aaab1ee74cdcbaa8a1c51d1648d0e5f212ccf",
+      "manifest": "3daa1806fb145d6cd2a3b165995e6ff112de716dbf8a19fd6093995d17efd0b3",
+      "role": "selection",
+      "rows": 298,
+      "rows_sha256": "de2cc3e2dd8c5f43e38e0085f32cc2749350541be190eb78f972ddf2242053ea",
+      "schema": "ucf101_train_select_cache_v1",
+      "shape": [
+        298,
+        20,
+        1,
+        64,
+        64
+      ]
+    },
+    "metadata_sha256": "ee69c00c55bb6ee727210bdb487027a01e17685f6add7c7df4a1d60abe6af48a",
+    "rows_sha256": "de2cc3e2dd8c5f43e38e0085f32cc2749350541be190eb78f972ddf2242053ea"
+  },
+  "select_rows": 298,
+  "source_commit": "G8-local-prospective-v1",
+  "status": "frozen",
+  "threshold": 0.05,
+  "timings": [
+    {
+      "clean_pilot_s": 11.33979980647564,
+      "seed": 2024,
+      "shuffle_s": 5.162246763706207
+    },
+    {
+      "clean_pilot_s": 10.148250751197338,
+      "seed": 2025,
+      "shuffle_s": 4.303971379995346
+    },
+    {
+      "clean_pilot_s": 10.22566493600607,
+      "seed": 2026,
+      "shuffle_s": 4.339877538383007
+    }
+  ],
+  "train_cache": {
+    "frames_sha256": "56e2563ff762d808f663f69583a43288c5475f0b3e5c1b6ac1142a024f48c392",
+    "metadata": {
+      "dtype": "float32",
+      "elapsed_s": 1040.1193717643619,
+      "frames_sha256": "56e2563ff762d808f663f69583a43288c5475f0b3e5c1b6ac1142a024f48c392",
+      "manifest": "3daa1806fb145d6cd2a3b165995e6ff112de716dbf8a19fd6093995d17efd0b3",
+      "role": "train",
+      "rows": 1390,
+      "rows_sha256": "e3a823a2c05e4b013fc01b0795f03f5d87552aea6fa97e5d1735aa9326446e43",
+      "schema": "ucf101_train_select_cache_v1",
+      "shape": [
+        1390,
+        20,
+        1,
+        64,
+        64
+      ]
+    },
+    "metadata_sha256": "2f5e560b26cee29ee176ad0aae728f927a88f0e543a41c4784e772d70d34ba76",
+    "rows_sha256": "e3a823a2c05e4b013fc01b0795f03f5d87552aea6fa97e5d1735aa9326446e43"
+  },
+  "train_rows": 1390,
+  "updates": 3000,
+  "windows": [
+    2,
+    10
+  ],
+  "assessment_roster_sha256": "3ce309e18fa476f337bae5e9d7ec8786d5dbf7c41aaa8073fa82a720d79c17da",
+  "decoder_screen_sha256": "99144eec66899d0620d8e75ffdf806e45c7f866bfaa38142de6bb6ca3a98f2a8",
+  "protocol_version": "G8-UCF101-prospective-v2"
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "g8_ucf101_prior_access_audit_v2",
+  "status": "ok",
+  "new_count": 303,
+  "prior_count": 2685,
+  "overlap_count": 0,
+  "roster_sha256": "3ce309e18fa476f337bae5e9d7ec8786d5dbf7c41aaa8073fa82a720d79c17da",
+  "decoder_screen_sha256": "99144eec66899d0620d8e75ffdf806e45c7f866bfaa38142de6bb6ca3a98f2a8",
+  "assessment_opened": false,
+  "access_scope": "decoder-only eligibility screen; no model scores or policy decisions"
+}
