@@ -45,7 +45,9 @@ def load_cache(path, role):
     frames = np.load(frame_path, mmap_mode="r", allow_pickle=False)
     need(frames.dtype == np.dtype("float32") and frames.ndim == 5 and tuple(frames.shape[1:]) == (20,1,64,64), "cache shape")
     need(len(rows) == len(frames) > 0 and len({r["sample_id"] for r in rows}) == len(rows), "cache rows")
-    for i, row in enumerate(rows): need(row.get("position") == i and row.get("role") == role and row.get("unit"), "cache order")
+    for i, row in enumerate(rows):
+        role_ok = row.get("role") == role or (role == "untouched_assess" and row.get("role") == "untouched_assess_v2")
+        need(row.get("position") == i and role_ok and row.get("unit"), "cache order")
     need(float(frames.min()) >= 0 and float(frames.max()) <= 1, "cache range")
     need(meta.get("frames_sha256") == sha_file(frame_path) and meta.get("rows_sha256") == sha_file(rows_path), "cache digest")
     return rows, frames, {"metadata_sha256": sha_file(meta_path), "rows_sha256": sha_file(rows_path), "frames_sha256": sha_file(frame_path), "metadata": meta}
