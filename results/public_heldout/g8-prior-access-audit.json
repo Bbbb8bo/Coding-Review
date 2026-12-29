@@ -1,0 +1,12 @@
+{
+  "schema": "g8_ucf101_prior_access_audit_v1",
+  "status": "ok",
+  "new_count": 303,
+  "prior_count": 2382,
+  "overlap_count": 0,
+  "train_select_manifest_sha256": "04082e644b12c4979b18d3dcb292f3bb0869291c60f83caa3f3e65b4d393f118",
+  "prior_evaluation_manifest_sha256": "a72eb1891c634f3502af1d2cf2b3e5833fbcf7e5727cb214d67e098758a8f5c8",
+  "roster_sha256": "832046938035f1ba1aff5915ae1edd8dba93b02493f1aa10380c9b620772a15a",
+  "access_scope": "metadata-only roster audit; no assessment frames or scores read",
+  "assessment_opened": false
+}

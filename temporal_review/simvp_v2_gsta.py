@@ -32,7 +32,7 @@ class SimVPConfig:
     hid_t_override: int | None = None
 
     def __post_init__(self) -> None:
-        if self.dataset not in {"KTH", "MovingMNIST"}:
+        if self.dataset not in {"KTH", "MovingMNIST", "UCF101"}:
             raise ValueError("dataset")
         if type(self.input_length) is not int or self.input_length not in {2, 10}:
             raise ValueError("input_length")
@@ -53,13 +53,26 @@ class SimVPConfig:
                 "spatio_kernel_enc": 3,
                 "spatio_kernel_dec": 3,
             }
-        else:
+        elif self.dataset == "MovingMNIST":
             params = {
                 "hid_S": 64,
                 "hid_T": 512,
                 "N_S": 4,
                 "N_T": 8,
                 "drop_path": 0.0,
+                "spatio_kernel_enc": 3,
+                "spatio_kernel_dec": 3,
+            }
+        else:
+            # UCF101 uses the same 64x64 grayscale contract as KTH. The
+            # natural-video adapter is registered explicitly and has its own
+            # dataset identity in every run manifest.
+            params = {
+                "hid_S": 64,
+                "hid_T": 256,
+                "N_S": 2,
+                "N_T": 6,
+                "drop_path": 0.2,
                 "spatio_kernel_enc": 3,
                 "spatio_kernel_dec": 3,
             }
@@ -461,3 +474,4 @@ def architecture_manifest(config: SimVPConfig) -> dict[str, Any]:
         "parameter_count": parameter_count(SimVPV2GSTA(config)),
         "adapter": "temporal_projection_and_skip_projection_when_input_length_differs",
     }
+

@@ -49,7 +49,7 @@ class StandardSpec:
         need(self.family in (FAMILY, CAPACITY_FAMILY), "family")
         need(type(self.window) is int and self.window in (2, 10), "window")
         need(type(self.seed) is int and self.seed in (2024, 2025, 2026), "seed")
-        need(self.dataset in ("KTH", "MovingMNIST"), "dataset")
+        need(self.dataset in ("KTH", "MovingMNIST", "UCF101"), "dataset")
         for value in (self.manifest_sha256, self.config_sha256):
             need(isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value), "fingerprint")
         need(self.hid_t_override is None or (type(self.hid_t_override) is int and self.hid_t_override > 0), "hid_t_override")

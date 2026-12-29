@@ -1,0 +1,16 @@
+{
+  "protocol_id": "G8-UCF101-prospective-v1",
+  "dataset": "UCF101",
+  "architecture_id": "simvp_v2_gsta_adapter_v1_ucf101",
+  "source_repository": "https://github.com/chengtan9907/SimVPv2",
+  "source_commit": "eecf8a3078f0a178dbc7b28723da20f94ce36985",
+  "architecture_config": {"hid_S":64,"hid_T":256,"N_S":2,"N_T":6,"drop_path":0.2,"spatio_kernel_enc":3,"spatio_kernel_dec":3},
+  "input_shape": [10,1,64,64], "horizon": 10,
+  "seeds": [2024,2025,2026], "windows": [2,10], "updates": 3000,
+  "optimizer": "AdamW", "learning_rate": 0.001, "weight_decay": 0.01,
+  "batch_size": 8, "loss": "binary_cross_entropy_with_logits",
+  "policies": ["always-short","always-long","locked-5-shuffle","clean-150-pilot"],
+  "shuffle_repeats": 5, "shuffle_threshold": 0.05, "clean_pilot_updates": 150,
+  "bootstrap_replicates": 2000, "primary_unit": "action", "secondary_unit": "clip",
+  "assessment_open_order": "freeze-manifest then decode assessment cache then evaluate"
+}
