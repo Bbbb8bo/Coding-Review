@@ -13,11 +13,12 @@ Do not upload old test data or any unrestricted archive member beyond the frozen
 
 ## Server sequence after approval
 
-1. Copy the package and `UCF101.rar` to `input/`. Verify both package and archive SHA-256 before running.
-2. Run `python -I -B G11-4090D-01.py preflight --roster g11-roster.json --archive ../input/UCF101.rar` and inspect CUDA, PyTorch, FFmpeg/libarchive, archive SHA, and roster SHA.
-3. Run `cache --role selection` and `cache --role assessment` on the archive. This decodes only the 202 roster members, writes immutable cache metadata and per-member decoder hashes, and aborts on any mismatch.
-4. Run `select --select-cache ... --runs-root ... --config ... --device cuda`. It runs all five policies on selection only under the frozen 20.0-second end-to-end cap, saves shared/incremental timing, and freezes the policy table. Policies are always-short, always-long, shuffle, same-stage clean-pilot, and prefix-fill.
-5. Run `assess --assess-cache ... --runs-root ... --freeze ... --device cuda` once. Save action-level metrics, paired bootstrap intervals, point/oracle regret, and motion-stratum rows.
+1. Copy `G11-deploy-v1.zip` to `input/` and extract it into a new directory such as `g11-v1/`. The UCF101 archive must already be at `input/UCF101.rar`, with SHA-256 `ca281b51ceea2f8b76625c3271fbfd4539e95ef76da62e523305c7f0bc01e4de`.
+2. Make the six frozen G9 capacity-matched run directories available under one `runs-root`. Each must contain `run.json` and `checkpoint-0150.pt` plus `checkpoint-3000.pt` for `seed2024`, `seed2025`, and `seed2026`, windows 2 and 10. Verify against `g11-checkpoint-manifest.json` before running.
+3. Run `python -I -B G11-4090D-01.py preflight --roster g11-roster.json --archive ../input/UCF101.rar` and inspect CUDA, PyTorch, FFmpeg/libarchive, archive SHA, and roster SHA.
+4. Run `cache --role selection` and `cache --role assessment` on the archive. This decodes only the 202 roster members, writes immutable cache metadata and per-member decoder hashes, and aborts on any mismatch.
+5. Run `select --select-cache ... --runs-root <frozen-runs-root> --config pilot.toml --device cuda`. It runs all five policies on selection only under the frozen 20.0-second end-to-end cap, saves shared/incremental timing, and freezes the policy table. Policies are always-short, always-long, shuffle, same-stage clean-pilot, and prefix-fill.
+6. Run `assess --assess-cache ... --runs-root <frozen-runs-root> --freeze ... --device cuda` once. Save action-level metrics, paired bootstrap intervals, point/oracle regret, and motion-stratum rows.
 6. Export logs, manifests, CSV/JSON tables, and environment files into a new evidence directory. Download the archive and shut down the instance.
 
 ## Acceptance criteria
