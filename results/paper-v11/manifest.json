@@ -5,13 +5,13 @@
   "compiled_with": "tectonic",
   "pdf": {
     "path": "paper-v11.pdf",
-    "sha256": "03cf9f145ffc72c8502c5adaae0b2629ace03886715c5596df8b02e9cf1eba8c",
-    "bytes": 267062
+    "sha256": "35ffcc8b66067ae2ecdeb1b5e89c19f5077b7c0d01fcebd29aeca58ec5ceeace",
+    "bytes": 267023
   },
   "source_archive": {
     "path": "paper-v11-source.zip",
-    "sha256": "dcc46d0dc452f7e3171f31d9949b3d122792d19fe35e812e410feb45bde9eb5b",
-    "bytes": 952040
+    "sha256": "e9f368c560e91eff07ad35d7b269988f6d453618f25f6c4929151f9293ab5454",
+    "bytes": 952022
   },
   "source_files": [
     {
@@ -401,8 +401,8 @@
     },
     {
       "path": "tables/g11-headline-policy.tex",
-      "sha256": "743f5d171ac26e3b5bc4d8c72d1fe580dd633eb83b23f11802b01e9335076d94",
-      "bytes": 1447
+      "sha256": "051edbad4295dbd942715ead003eed912261d8ba5571c95da9643cdc23fb48b8",
+      "bytes": 1419
     },
     {
       "path": "tables/g5-boundary-speed.tex",
