@@ -1,0 +1,13 @@
+{
+  "rows": 202,
+  "selection": 101,
+  "assessment": 101,
+  "actions": 101,
+  "names_unique": true,
+  "role_overlap": 0,
+  "archive_sha": "ca281b51ceea2f8b76625c3271fbfd4539e95ef76da62e523305c7f0bc01e4de",
+  "roster_sha": "83cdac45ef872b26f4bc0afb6379f76b7af5d4fc3540d551268b06592de7d61a",
+  "train_cohort_reused": true,
+  "group_disjoint_per_action": true,
+  "pixel_decoded": false
+}

@@ -1,0 +1,120 @@
+{
+  "schema": "g11_checkpoint_binding_v1",
+  "family": "simvp_v2_gsta_capacity_match_v1",
+  "runs": [
+    {
+      "seed": 2024,
+      "window": 10,
+      "run_manifest": "seed2024-w10-run.json",
+      "schema": "g9_ucf101_capacity_run_v1",
+      "family": "simvp_v2_gsta_capacity_match_v1",
+      "config_sha256": "796b2e43e86384922526340376c2e6b1154600311fbc8eeaad196c1fa771517b",
+      "source_script_sha256": null,
+      "checkpoints": {
+        "150": {
+          "elapsed_s": 7.782028175890446,
+          "sha256": "e4958f8cf98ca107abd0246509da4246aae10493fb84d45cbe754d85d5733351"
+        },
+        "3000": {
+          "elapsed_s": 155.55283180624247,
+          "sha256": "e971a761b60cb2e03b88c9a59c1d414e318293aba4186a7e95d3a83db5a07752"
+        }
+      }
+    },
+    {
+      "seed": 2024,
+      "window": 2,
+      "run_manifest": "seed2024-w2-run.json",
+      "schema": "g9_ucf101_capacity_run_v1",
+      "family": "simvp_v2_gsta_capacity_match_v1",
+      "config_sha256": "796b2e43e86384922526340376c2e6b1154600311fbc8eeaad196c1fa771517b",
+      "source_script_sha256": null,
+      "checkpoints": {
+        "150": {
+          "elapsed_s": 13.633322857320309,
+          "sha256": "f97533d65d2158fe81e1d05d912c0366e5362a948806f72686b7932769118bd8"
+        },
+        "3000": {
+          "elapsed_s": 175.3062228411436,
+          "sha256": "aaf1e3c7bf19b5ca4639e2facb02e95ba8f371501d74c9d70225216b9ebbc9ef"
+        }
+      }
+    },
+    {
+      "seed": 2025,
+      "window": 10,
+      "run_manifest": "seed2025-w10-run.json",
+      "schema": "g9_ucf101_capacity_run_v1",
+      "family": "simvp_v2_gsta_capacity_match_v1",
+      "config_sha256": "796b2e43e86384922526340376c2e6b1154600311fbc8eeaad196c1fa771517b",
+      "source_script_sha256": null,
+      "checkpoints": {
+        "150": {
+          "elapsed_s": 7.638682194054127,
+          "sha256": "1d6e3ebcbf2048554e182ebeb193c93c3117262b682873e767dc201305f2de97"
+        },
+        "3000": {
+          "elapsed_s": 157.9116704314947,
+          "sha256": "e36b222be628251634ff1185212f7f6128072dbf89b52751669866304f1c6d9a"
+        }
+      }
+    },
+    {
+      "seed": 2025,
+      "window": 2,
+      "run_manifest": "seed2025-w2-run.json",
+      "schema": "g9_ucf101_capacity_run_v1",
+      "family": "simvp_v2_gsta_capacity_match_v1",
+      "config_sha256": "796b2e43e86384922526340376c2e6b1154600311fbc8eeaad196c1fa771517b",
+      "source_script_sha256": null,
+      "checkpoints": {
+        "150": {
+          "elapsed_s": 7.6693641394376755,
+          "sha256": "0636681513b6b3759b7b345b224c0286fea5ac07bfe471dc9a99e157416ed42b"
+        },
+        "3000": {
+          "elapsed_s": 154.74203573912382,
+          "sha256": "6d19104a908f730158acd5446e66f3c9ee3428e40fe023bfd16f7d5759c849c1"
+        }
+      }
+    },
+    {
+      "seed": 2026,
+      "window": 10,
+      "run_manifest": "seed2026-w10-run.json",
+      "schema": "g9_ucf101_capacity_run_v1",
+      "family": "simvp_v2_gsta_capacity_match_v1",
+      "config_sha256": "796b2e43e86384922526340376c2e6b1154600311fbc8eeaad196c1fa771517b",
+      "source_script_sha256": null,
+      "checkpoints": {
+        "150": {
+          "elapsed_s": 8.016544483602047,
+          "sha256": "d6e019c73d97be3951c257007f390be06134725fd1228f29d52244764b464590"
+        },
+        "3000": {
+          "elapsed_s": 160.67439110577106,
+          "sha256": "babb7331ec041a170159f300493120cf7d257108d21a0939b9621a19b006713a"
+        }
+      }
+    },
+    {
+      "seed": 2026,
+      "window": 2,
+      "run_manifest": "seed2026-w2-run.json",
+      "schema": "g9_ucf101_capacity_run_v1",
+      "family": "simvp_v2_gsta_capacity_match_v1",
+      "config_sha256": "796b2e43e86384922526340376c2e6b1154600311fbc8eeaad196c1fa771517b",
+      "source_script_sha256": null,
+      "checkpoints": {
+        "150": {
+          "elapsed_s": 7.648268736898899,
+          "sha256": "cb46feb772fbf84c92b90c64dd6600608f6346a6e7de054fabd30d60aefd8561"
+        },
+        "3000": {
+          "elapsed_s": 165.41642690449953,
+          "sha256": "bc2e3f2bdc74d2eacfdabfd2dce6d0809bec42bd2d58ed940d1e880252bede3f"
+        }
+      }
+    }
+  ]
+}

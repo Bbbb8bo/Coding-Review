@@ -1,0 +1,56 @@
+{
+  "schema": "g11_local_manifest_v2",
+  "files": [
+    {
+      "path": "G11-4090D-01.py",
+      "bytes": 16232,
+      "sha256": "fe7ccf773bad3f63ede197618496e9ff02fb1310ad200aa800af4ad1969d95ba"
+    },
+    {
+      "path": "g11_make_roster.py",
+      "bytes": 6044,
+      "sha256": "6b8055297c8296828ee7857af8562e0975ed75b7a586c30368e606d357d3c86c"
+    },
+    {
+      "path": "g11-roster.json",
+      "bytes": 77892,
+      "sha256": "83cdac45ef872b26f4bc0afb6379f76b7af5d4fc3540d551268b06592de7d61a"
+    },
+    {
+      "path": "G11-local-smoke.json",
+      "bytes": 398,
+      "sha256": "28e802882b9d978d7c5ebb5823ab2aaba1ec8b5306de5006f58a460cd9014c01"
+    },
+    {
+      "path": "G11-protocol.md",
+      "bytes": 7277,
+      "sha256": "62d48cf3bdf9e1b4de2a4963b89331d15138fb14236804a68c5e92d936f68d3b"
+    },
+    {
+      "path": "G11-stage-story.md",
+      "bytes": 2270,
+      "sha256": "2345b883701bbb1ab55c20a96610d034437377e5d49f32a221ed717894832528"
+    },
+    {
+      "path": "G11-deploy-plan.md",
+      "bytes": 2216,
+      "sha256": "8f2d0cb8cda3a48d7f917c4d29ca092a41ba52a2ff7c4824ef4580e026500bcf"
+    },
+    {
+      "path": "g11-checkpoint-manifest.json",
+      "bytes": 4235,
+      "sha256": "76a1b15ed409b72ab1cbea0a0cb167435cc67cc8ca18dba53c79aa687f75269b"
+    },
+    {
+      "path": "pilot.toml",
+      "bytes": 255,
+      "sha256": "8e3f1c5a58aadc5d3714ed41b47708bb88487db8128cf487009fdd58a8fe3155"
+    }
+  ],
+  "status": "ok",
+  "gpu_started": false,
+  "smoke_commands": [
+    "G11-4090D-01.py smoke --output smoke-run-6",
+    "G11-4090D-01.py preflight --roster g11-roster.json"
+  ]
+}
