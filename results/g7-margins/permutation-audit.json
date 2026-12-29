@@ -1,0 +1,59 @@
+{
+  "fresh": {
+    "draws_per_seed": 20,
+    "draws_sha256": "9181845b3576a4d146326cff5d03782ebcd7e87b741945ae9591eea1e93a3672",
+    "granularity": "global_per_draw",
+    "not_a_per_sample_replication": true,
+    "path": "results\\public_probe_multiseed\\fresh-permutation-kth-20261229",
+    "permutations_per_draw": 5,
+    "protocol": "g5-kth-convlstm-fresh-permutation-v1",
+    "reportability": "bounded conditional stability audit for archived KTH ConvLSTM fits; supplementary only",
+    "same_draw_set_reused_for_all_samples": true,
+    "script": "tools\\g5_fresh_permutation_kth.py",
+    "script_sha256": "4f302686ddc9c1718202c104e754e49db7e2e9b122a6d8c046eb5f7b6554a54c",
+    "summary": [
+      {
+        "S_over_copy_max": 0.0649030413630626,
+        "S_over_copy_mean": 0.05152830778194757,
+        "S_over_copy_min": 0.03640305826377427,
+        "draws": 20,
+        "long_choice_count": 11,
+        "long_choice_frequency": 0.55,
+        "seed": 2024
+      },
+      {
+        "S_over_copy_max": 0.06251044222589484,
+        "S_over_copy_mean": 0.04975601013810408,
+        "S_over_copy_min": 0.03305081584036701,
+        "draws": 20,
+        "long_choice_count": 9,
+        "long_choice_frequency": 0.45,
+        "seed": 2025
+      },
+      {
+        "S_over_copy_max": 0.0657079115306011,
+        "S_over_copy_mean": 0.05483622256968751,
+        "S_over_copy_min": 0.038768544525990045,
+        "draws": 20,
+        "long_choice_count": 15,
+        "long_choice_frequency": 0.75,
+        "seed": 2026
+      }
+    ],
+    "summary_sha256": "c7e288d999c71d13d6a27a1c8f91af56e57e968d43ac6787367c5b9823cab348",
+    "unique_draw_sets": 20
+  },
+  "original": {
+    "all_rows_have_five_distinct_nonidentity_permutations": true,
+    "granularity": "per_sample",
+    "interpretation": "original sampler stores a distinct five-permutation set in each selection row",
+    "path": "results\\public_probe_multiseed\\selection.csv.gz",
+    "rows": 1722,
+    "rows_by_dataset": {
+      "KTH": 1657,
+      "MovingMNIST": 65
+    },
+    "sha256": "2afb4e495e0819bdb22f5faf0e886c732b5969cd3da688a3ba303deee7912430",
+    "unique_per_sample_sets": 1722
+  }
+}

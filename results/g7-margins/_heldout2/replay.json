@@ -1,0 +1,39 @@
+{
+  "inputs": "25206942c688ee214db450de2fcf148bb9a888abb44bd575b8eec56aaa67a31c",
+  "plots": {},
+  "rules": "7e8e32b87c4650e6586e2c1c57aea0648b795523d5357eb2f6f6e01200b495ca",
+  "tables": {
+    "KTH": {
+      "rows": 144,
+      "sha256": "7b2bbe93f3bfe7ab76783ed1f20695cb1220b3c871bb83b3891e1f717569b442"
+    },
+    "costs": {
+      "rows": 132,
+      "sha256": "8766c361705cd6cda370c8cd8e4da081d789255a2d246a33b7420b442cd1b99f"
+    },
+    "effects": {
+      "rows": 276,
+      "sha256": "1f8c26910ebf3843434076c94ad8160ef4dec46b068fcbbd7cef4cc505db28f8"
+    },
+    "metrics": {
+      "rows": 264,
+      "sha256": "50db4c6de19d9a6b0faf3d54c26d6c0706b9d227d59bad0a1815e299b2505108"
+    },
+    "practical": {
+      "rows": 1764,
+      "sha256": "b30f2b4c9397467cbf694686716fdf4331d18b616824d4a40d5d80fed7c5f973"
+    },
+    "primary": {
+      "rows": 12,
+      "sha256": "9c691aad593521557c36bdea6dd1d528d0af718462b68c3bbb8d0a7b9b04a34b"
+    },
+    "seeds": {
+      "rows": 132,
+      "sha256": "918e0b562df79c11569897cff0039c6fe51ab672a839f4c26eefbb1dd3f05634"
+    },
+    "sensitivity": {
+      "rows": 36,
+      "sha256": "25fce4ae9c5f9a68bde496d723401c9e1c281be2991825ae593ef7499864329d"
+    }
+  }
+}
