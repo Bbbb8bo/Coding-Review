@@ -154,11 +154,13 @@ def main():
         pilot_short = score(pilot_model, select_frames, 2, device).mean(axis=1)
         pilot_select_seconds = time.perf_counter() - pilot_start
         clean25_window = 2 if unit_mean(pilot_short, units) < unit_mean(clean_long, units) else 10
+        clean25_wall_clock_feasible = pilot_run.get("elapsed_s", 0.0) + pilot_select_seconds <= (shuffle_seconds + clean_seconds) * 1.05
         decisions.append({"seed": seed, "shuffle_signal": signal, "shuffle_threshold": threshold,
                           "shuffle_choose_window": 10 if signal > threshold else 2,
                           "clean25_choose_window": clean25_window,
                           "shuffle_screen_s": shuffle_seconds + clean_seconds,
                           "clean25_screen_s": float(pilot_run.get("elapsed_s", 0.0)) + pilot_select_seconds,
+                          "clean25_wall_clock_feasible": bool(clean25_wall_clock_feasible),
                           "pilot_updates": 25, "select_long_mse": unit_mean(clean_long, units),
                           "select_pilot_short_mse": unit_mean(pilot_short, units)})
     # This file is the protocol boundary. The test cache is read only below it.
@@ -187,6 +189,7 @@ def main():
                          "step_mse": [float(v) for v in errors[window].mean(axis=0)],
                          "screen_s": decision["shuffle_screen_s"] if policy == "locked-5-shuffle" else decision["clean25_screen_s"] if policy == "clean-25-pilot" else 0.0})
             if policy in ("locked-5-shuffle", "clean-25-pilot"):
+                feasible = policy == "locked-5-shuffle" or bool(decision["clean25_wall_clock_feasible"])
                 rows.append({"seed": seed, "policy": policy, "budget": "matched-wall-clock", "window": window,
                              "mse": unit_mean(values, units),
                              "aggregate_point_regret": unit_mean(values, units) - unit_mean(np.minimum(errors[2].mean(axis=1), errors[10].mean(axis=1)), units),
@@ -194,7 +197,9 @@ def main():
                              "bootstrap_mse_by_person": bootstrap(person_values, seed),
                              "step_mse": [float(v) for v in errors[window].mean(axis=0)],
                              "screen_s": decision["shuffle_screen_s"] if policy == "locked-5-shuffle" else decision["clean25_screen_s"],
-                             "wall_clock_rule": "pilot total <= shuffle total + 5%"})
+                             "wall_clock_rule": "pilot total <= shuffle total + 5%",
+                             "feasible": feasible,
+                             "status": "ok" if feasible else "infeasible"})
     summary = {"schema": "g5_review2_policy_summary_v1", "status": "ok", "roster_rows": len(test_rows),
                "roster_units": sorted(set(units)), "decisions": decisions, "rows": rows,
                "elapsed_s": time.perf_counter() - started}
