@@ -53,7 +53,9 @@ def load_cache(path, role):
 def train_order(size, seed):
     out, epoch = [], 0
     while len(out) < UPDATES * BATCH:
-        values = list(range(size)); random.Random(seed*1000003 + epoch*9176 + 811).shuffle(values); out.extend(values); epoch += 1
+        values = list(range(size)); random.Random(seed*1000003 + epoch*9176 + 811).shuffle(values)
+        usable = (len(values) // BATCH) * BATCH
+        out.extend(values[:usable]); epoch += 1
     out = out[:UPDATES*BATCH]
     for i in range(0, len(out), BATCH): need(len(set(out[i:i+BATCH])) == BATCH, "order batch")
     return out
