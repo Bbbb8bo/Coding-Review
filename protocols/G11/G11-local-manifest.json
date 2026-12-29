@@ -3,8 +3,8 @@
   "files": [
     {
       "path": "G11-4090D-01.py",
-      "bytes": 16232,
-      "sha256": "fe7ccf773bad3f63ede197618496e9ff02fb1310ad200aa800af4ad1969d95ba"
+      "bytes": 16278,
+      "sha256": "ba3585ec68a8ef1146f4cc97fbc60963ad59b1059627b9816a989aadd76858a2"
     },
     {
       "path": "g11_make_roster.py",
@@ -33,8 +33,8 @@
     },
     {
       "path": "G11-deploy-plan.md",
-      "bytes": 2677,
-      "sha256": "1a258113c280da99a6b950ce726f3ad726434868ab59799677735b9c6648dddf"
+      "bytes": 2875,
+      "sha256": "d20963a4c406f041dd75a61a54587da4e34560a7fe7ebaadea8a38e09c5680d5"
     },
     {
       "path": "g11-checkpoint-manifest.json",

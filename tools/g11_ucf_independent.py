@@ -94,7 +94,7 @@ def bootstrap(values,seed):
 def model_paths(args,seed,window,step): return Path(args.runs_root)/f"seed{seed}-w{window}",step
 
 def select(args):
-    g=g9_module(); rows,frames,meta=load_cache(args.select_cache,"selection"); config_sha=hashlib.sha256(Path(args.config).read_bytes()).hexdigest(); device=__import__('torch').device(args.device); units=[r["unit"] for r in rows]; result_rows=[]; decisions=[]; started=time.perf_counter()
+    g=g9_module(); rows,frames,meta=load_cache(args.select_cache,"selection"); config_sha=args.config_sha256 or sha_file(args.config); need(len(config_sha)==64,"config sha"); device=__import__('torch').device(args.device); units=[r["unit"] for r in rows]; result_rows=[]; decisions=[]; started=time.perf_counter()
     for seed in SEEDS:
         screen_start=time.perf_counter(); short3000=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,3000); long3000=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,3000); short150=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w2",seed,2,config_sha,device,150); long150=g.load_checkpoint(Path(args.runs_root)/f"seed{seed}-w10",seed,10,config_sha,device,150)
         t=time.perf_counter(); e2=g.score(short3000,frames,2,device); e10=g.score(long3000,frames,10,device); clean_s=time.perf_counter()-t
@@ -144,7 +144,7 @@ def main():
     p=argparse.ArgumentParser(); sub=p.add_subparsers(dest="mode",required=True)
     q=sub.add_parser("preflight"); q.add_argument("--roster",type=Path,required=True); q.add_argument("--archive",type=Path)
     q=sub.add_parser("cache"); q.add_argument("--roster",type=Path,required=True); q.add_argument("--archive",type=Path,required=True); q.add_argument("--role",choices=("selection","assessment"),required=True); q.add_argument("--output",type=Path,required=True); q.add_argument("--ffmpeg"); q.add_argument("--library"); q.add_argument("--limit-seconds",type=float,default=3600)
-    q=sub.add_parser("select"); q.add_argument("--select-cache",type=Path,required=True); q.add_argument("--runs-root",type=Path,required=True); q.add_argument("--config",type=Path,required=True); q.add_argument("--output",type=Path,required=True); q.add_argument("--device",choices=("cpu","cuda"),default="cpu")
+    q=sub.add_parser("select"); q.add_argument("--select-cache",type=Path,required=True); q.add_argument("--runs-root",type=Path,required=True); q.add_argument("--config",type=Path); q.add_argument("--config-sha256"); q.add_argument("--output",type=Path,required=True); q.add_argument("--device",choices=("cpu","cuda"),default="cpu")
     q=sub.add_parser("assess"); q.add_argument("--assess-cache",type=Path,required=True); q.add_argument("--runs-root",type=Path,required=True); q.add_argument("--freeze",type=Path,required=True); q.add_argument("--output",type=Path,required=True); q.add_argument("--device",choices=("cpu","cuda"),default="cpu")
     q=sub.add_parser("smoke"); q.add_argument("--output",type=Path,required=True)
     a=p.parse_args(); return {"preflight":preflight,"cache":cache,"select":select,"assess":assess,"smoke":smoke}[a.mode](a)
