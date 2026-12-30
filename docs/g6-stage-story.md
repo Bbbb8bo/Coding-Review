@@ -33,9 +33,7 @@
 * roster 与 hash audit：`management/acceptance/G6/digits`
 * GPU 证据：`management/returns/G6/g6-fresh-transfer-v1-review`
 * 原始结果：`results/public_heldout/g6-fresh-transfer-v1`
-* 论文构建：`management/acceptance/G6/paper-v6`
+* 论文构建：论文 PDF 和 TeX 源码保存在本地管理归档中，代码仓库不包含论文文件。
 * Git commits：`76b3e47`、`51a01ce`、`3172518`、`d429489`、`0570fa6`、`d337971`、`b1b3ff7`、`ec51472`、`954ee81`、`458a411`
 
-Final paper-v6 PDF SHA-256: 976B88ECE9C7128E673AD66029191C087B8CA13D8EB30ECF94F215AA8C77A399.
-Final source ZIP SHA-256: F612F8F063992A7690A2809864EBDFC88F7654713865C8B1220C24C0863734BA.
-
+论文和源代码压缩包的哈希保存在本地管理归档清单中，代码仓库不包含这些文件。

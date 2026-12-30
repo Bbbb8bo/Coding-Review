@@ -3,9 +3,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const G8 = 'D:\\coding review\\management\\acceptance\\G8';
-const OUT = 'D:\\coding review\\management\\acceptance\\G9';
-const EV = path.join(G8, 'evidence-v2');
+const REPO_ROOT = process.env.CODING_REVIEW_ROOT || path.resolve(__dirname, '..');
+const G8 = process.env.CODING_REVIEW_G8 || path.join(REPO_ROOT, 'results', 'public_heldout', 'g8-ucf-prospective-v2');
+const OUT = process.env.CODING_REVIEW_G9 || path.join(REPO_ROOT, 'results', 'public_heldout', 'g9-capacity-ucf-v1');
+const EV = G8;
 fs.mkdirSync(OUT, {recursive:true});
 
 function parseLine(line) {
@@ -183,6 +184,3 @@ const reportTail = [
 ].join('\n');
 fs.writeFileSync(path.join(OUT,'G9-unpriced-reanalysis.md'),reportHead+'\n'+resultRows+reportTail);
 console.log(JSON.stringify({status:'ok',out:OUT,summary:self.summary,checks:self.checks},null,2));
-
-
-

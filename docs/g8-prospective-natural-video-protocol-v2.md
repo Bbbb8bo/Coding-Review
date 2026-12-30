@@ -14,10 +14,10 @@ The following artifacts are available locally and must be audited before freeze.
 
 | Artifact | Current status | Use in this protocol |
 |---|---|---|
-| `D:\coding review\data\raw\ucf101\UCF101.rar` | Present. 6,932,971,618 bytes. SHA-256 `ca281b51ceea2f8b...` (full value must be copied into the freeze manifest). | Raw source and archive identity. |
-| `D:\coding review\g4l-pilot-150-02\reindex\study-manifest-v3.json` | 1,688 rows, 1,390 train and 298 selection. Manifest SHA-256 `04082e644b12c4979b18d3dcb292f3bb0869291c60f83caa3f3e65b4d393f118`. | Train/select roster and calibration only. |
-| `D:\coding review\g4l-evaluation-v3-evidence.zip` | Contains `evaluation-manifest-v2.json` with 694 evaluation rows across 101 actions, plus a decoded cache and old G4L scores. | Candidate assessment roster only after contamination audit. It was opened by a previous G4L evaluation, so it is not automatically an untouched roster for this new study. |
-| `D:\coding review\g4l-evaluation-v3-evidence.zip` checkpoints | Six endpoint and six selection-best G4L checkpoints for seeds 2024/2025/2026 and windows 2/10. | Historical engineering evidence. They are not valid substitutes for the frozen standard forecaster checkpoints. |
+| `<LOCAL_REPO>\data\raw\ucf101\UCF101.rar` | Present. 6,932,971,618 bytes. SHA-256 `ca281b51ceea2f8b...` (full value must be copied into the freeze manifest). | Raw source and archive identity. |
+| `<LOCAL_REPO>\g4l-pilot-150-02\reindex\study-manifest-v3.json` | 1,688 rows, 1,390 train and 298 selection. Manifest SHA-256 `04082e644b12c4979b18d3dcb292f3bb0869291c60f83caa3f3e65b4d393f118`. | Train/select roster and calibration only. |
+| `<LOCAL_REPO>\g4l-evaluation-v3-evidence.zip` | Contains `evaluation-manifest-v2.json` with 694 evaluation rows across 101 actions, plus a decoded cache and old G4L scores. | Candidate assessment roster only after contamination audit. It was opened by a previous G4L evaluation, so it is not automatically an untouched roster for this new study. |
+| `<LOCAL_REPO>\g4l-evaluation-v3-evidence.zip` checkpoints | Six endpoint and six selection-best G4L checkpoints for seeds 2024/2025/2026 and windows 2/10. | Historical engineering evidence. They are not valid substitutes for the frozen standard forecaster checkpoints. |
 
 The freeze manifest must record the complete archive hash, train/select manifest hash, assessment manifest hash, all derived-cache hashes, decoder path/version/hash, source commit, package hash, and the prior-access audit. If the prior-access audit cannot show that the candidate assessment roster was never used to choose a threshold, pilot length, architecture, seed or conclusion, the roster is contaminated for this protocol. In that case, create a new UCF101 assessment roster from disjoint groups and freeze it before reading any frames.
 

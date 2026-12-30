@@ -1,8 +1,8 @@
 {
   "schema": "g9_ucf101_unpriced_reanalysis_v1",
   "status": "ok",
-  "source_root": "D:\\coding review\\management\\acceptance\\G8",
-  "output_root": "D:\\coding review\\management\\acceptance\\G9",
+  "source_root": "<LOCAL_REPO>\\management\\acceptance\\G8",
+  "output_root": "<LOCAL_REPO>\\management\\acceptance\\G9",
   "input_hashes": {
     "action": "4bff718450036b05c14d5151266c783139bd7f60a8af0548d21aa8539015efb9",
     "clip": "9277d6c6566467fd25ac62d82fd31bf88c06cf8cce38489647493eafe0a60659",

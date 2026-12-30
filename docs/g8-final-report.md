@@ -33,13 +33,8 @@ The clean pilot took 10.15--11.34 seconds in screen calibration versus 4.30--5.1
 
 The two-frame and ten-frame adapters have different parameter counts, approximately 7.58M and 15.63M. The result is therefore conditional on the declared adapter family and window implementation. Action-bootstrap intervals condition on the three fitted seeds and frozen roster. They are not pooled independent training-seed intervals. The experiment supports a narrower claim that a cheap shuffle proxy can choose a seed-sensitive action on a prospective natural-video workload. It does not calibrate a universally optimal threshold.
 
-## Deliverables
+## Reproducibility materials
 
-- Paper PDF: `D:\coding review\management\acceptance\G8\paper-v8\paper-v8.pdf`
-- Paper source: `D:\coding review\management\acceptance\G8\paper-v8-source.zip`
-- Paper PDF SHA-256: `210ab6d6f0272786b0c7ea055104481af17ecd9ce4ecda917c16e2eb33807726`
-- Evidence: `D:\coding review\management\acceptance\G8\evidence-v2`
-- Repository mirror: `results/public_heldout/g8-ucf-prospective-v2` and `results/paper-v8`
-- Latest repository commits: `e20190f`, `3b7cae2`, `25eace3`, `c288b92`
-
-All plots in this stage are code-generated. The source scripts, CSV logs, failed roster record and hashes are retained. No fabricated history or retrospective experiment record was added.
+- Manuscript artifacts are local-only and are intentionally excluded from this code-only repository.
+- Frozen evidence and generated tables remain under `results/public_heldout/g8-ucf-prospective-v2`.
+- All plots in this stage are code-generated. The source scripts, CSV logs, failed roster record and hashes are retained. No fabricated history or retrospective experiment record was added.

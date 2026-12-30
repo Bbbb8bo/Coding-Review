@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -109,7 +110,7 @@ def main() -> None:
     rows: list[dict] = []
     sources: list[dict] = []
     exclusions: list[dict] = []
-    with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(dir="/dev/shm") as temp:
+    with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(dir=os.environ.get("CODING_REVIEW_TMP") or None) as temp:
         for person in people:
             for action in ACTIONS:
                 for scenario in SCENARIOS:
@@ -170,8 +171,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-
-
-
-

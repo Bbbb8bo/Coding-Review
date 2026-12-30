@@ -43,10 +43,11 @@ def family_inputs(root: Path, family: str):
         freeze = base / 'freeze-manifest.json'
         costs = base / 'policy-costs.csv'
     else:
-        base = root / 'paper-v9' / 'source' / 'g9-evidence' / 'capacity'
-        actions = base / 'eval' / 'evaluation-metrics-action.csv'
+        # The capacity follow-up is supplied as a repository-relative evidence root.
+        base = root
+        actions = base / 'evaluation-metrics-action.csv'
         freeze = base / 'freeze' / 'freeze-manifest.json'
-        costs = base / 'eval' / 'policy-costs.csv'
+        costs = base / 'policy-costs.csv'
     return actions, freeze, costs
 
 def main():

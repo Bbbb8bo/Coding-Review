@@ -6,7 +6,7 @@ Date: 2026-12-28
 
 The earlier G5 standard and capacity archives were mislabeled. Their input hashes matched the F2-B author-test cache, so they are preserved with errata and excluded from independent-development claims.
 
-This corrected run uses the frozen `D:\coding review\data\derived\public-v2\release1` development roster. The author test split remains unopened.
+This corrected run uses the frozen `<LOCAL_REPO>\data\derived\public-v2\release1` development roster. The author test split remains unopened.
 
 ## Training and evaluation
 

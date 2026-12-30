@@ -5,7 +5,7 @@
   "bootstrap_seed": 731,
   "cost_limitation": "training time for the 150-update fallback was not present in the supplied timing archive",
   "fit_times_sha256": null,
-  "input_dir": "D:\\coding review\\management\\acceptance\\G5-standard-replication\\correct-standard-output3",
+  "input_dir": "<LOCAL_REPO>\\management\\acceptance\\G5-standard-replication\\correct-standard-output3",
   "input_sha256": {
     "policy_summary.csv": "1ced5c83e5bbf6e4bb2994ddb4478676c46005c1a1b4162dd8823ef34a69fb61",
     "sample_metrics.csv": "957cc22e02bd794bb2a303f280f385139f2d18546041eb6ab77f67b3723eabe8",

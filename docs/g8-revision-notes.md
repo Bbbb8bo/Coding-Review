@@ -31,4 +31,4 @@ The descriptive seed means are not treated as independent deployment samples. Th
 
 ## Reproducibility
 
-The paper source is `D:\coding review\papers\draft\G8`. The compiled PDF is `main.pdf`. Evidence is under `D:\coding review\management\acceptance\G8\evidence-v2` and mirrored in the repository under `results/public_heldout/g8-ucf-prospective-v2`. The source and evidence were generated from code and retained logs. No synthetic Git history was added.
+The paper source is `<LOCAL_REPO>\papers\draft\G8`. The compiled PDF is `main.pdf`. Evidence is under `<LOCAL_REPO>\management\acceptance\G8\evidence-v2` and mirrored in the repository under `results/public_heldout/g8-ucf-prospective-v2`. The source and evidence were generated from code and retained logs. No synthetic Git history was added.

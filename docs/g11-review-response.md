@@ -14,4 +14,4 @@ The latest review still requires a common prospective wall-clock comparison, an 
 
 ## Reproducibility check
 
-The PDF was compiled with local Tectonic. The source archive contains 97 source files and excludes generated TeX intermediates. `results/paper-v11/manifest.json` records SHA-256 values for the PDF, archive, and every archived source file.
+PDF and TeX source artifacts are retained in the local management archive and are intentionally excluded from this code-only repository. Frozen numerical evidence and regeneration scripts remain under `results/public_heldout` and `tools`.
